@@ -5,13 +5,18 @@
 //! schema validation (JSON/SARIF), formatting, flattening, tabular viewing, typed codegen,
 //! and PII/secret redaction across 18 formats.
 
+mod analytics;
+mod config;
 mod extra_commands;
 mod io;
 mod render;
+mod template;
 
 use std::fs;
-use std::io::IsTerminal;
+use std::io::{BufRead, BufReader, IsTerminal};
+use std::path::Path;
 use std::process;
+use std::time::{Duration, SystemTime};
 
 #[cfg(feature = "completions")]
 use clap::CommandFactory;
@@ -26,6 +31,8 @@ use babbel::core::{
     format_unified_diff, infer_schema, jsonpath_query, transform,
 };
 
+use analytics::{JoinKind, compute_stats, relational_join};
+use config::BabbelConfig;
 use extra_commands::{
     CodegenLang, RedactMode, delete_value_at_path, flatten_value, generate_code, redact_value,
     unflatten_lines,
@@ -34,6 +41,7 @@ use io::{
     CliError, detect_engine, parse_documents, parse_value, read_input, registry, write_output,
 };
 use render::{ColorMode, TableStyle, colorize_unified_diff, format_raw_value, render_table};
+use template::render_template;
 
 #[derive(Parser, Debug)]
 #[command(
@@ -100,6 +108,27 @@ enum Commands {
 
     /// Redact/anonymize PII and secrets (mask, hash, or drop) across any format
     Redact(RedactArgs),
+
+    /// Compute per-column statistical profile (min/max/mean/stddev/p50/p95/nulls/uniques/top)
+    Stats(StatsArgs),
+
+    /// Relational hash-join across any two formats (inner, left, right, outer)
+    Join(JoinArgs),
+
+    /// Concatenate multiple homogeneous datasets across any formats
+    Concat(ConcatArgs),
+
+    /// Split a dataset into N-row shard files
+    Split(SplitArgs),
+
+    /// Evaluate a W3C XPath 1.0 expression against an XML document
+    Xpath(XpathArgs),
+
+    /// Render a Mustache/Handlebars template using data from any of the 18 formats
+    Template(TemplateArgs),
+
+    /// List all 18 supported formats, extensions, and MIME types
+    Formats(FormatsArgs),
 
     /// Generate shell autocompletions (bash, zsh, fish, powershell, elvish)
     #[cfg(feature = "completions")]
@@ -205,6 +234,14 @@ struct QueryArgs {
     #[arg(long = "arg")]
     args: Vec<String>,
 
+    /// Stream JSONL line-by-line in O(1) RAM (ideal for multi-GB logs)
+    #[arg(long = "stream")]
+    stream: bool,
+
+    /// Re-run automatically whenever the input file changes
+    #[arg(long = "watch")]
+    watch: bool,
+
     /// Output file path (defaults to stdout)
     #[arg(short = 'o', long = "output")]
     output: Option<String>,
@@ -292,15 +329,29 @@ enum ValidateOutputFormat {
     Sarif,
 }
 
+#[derive(ValueEnum, Clone, Copy, Debug, PartialEq, Eq, Default)]
+enum SchemaKind {
+    #[default]
+    Auto,
+    Json,
+    Xsd,
+    Dtd,
+    Avro,
+}
+
 #[derive(Args, Debug)]
 struct ValidateArgs {
     /// Path(s) to document(s) to validate (use '-' for stdin)
     #[arg(required = true, num_args = 1..)]
     inputs: Vec<String>,
 
-    /// Path to JSON Schema file
+    /// Path to schema file (JSON Schema, XSD, DTD, or Avro .avsc; optional if configured in .babbel.toml)
     #[arg(short = 's', long = "schema")]
-    schema: String,
+    schema: Option<String>,
+
+    /// Schema validator type (auto-detected from schema extension if omitted)
+    #[arg(long = "schema-type", value_enum, default_value_t = SchemaKind::Auto)]
+    schema_type: SchemaKind,
 
     /// Validation report format (text, json, sarif)
     #[arg(long = "output-format", value_enum, default_value_t = ValidateOutputFormat::Text)]
@@ -327,6 +378,10 @@ struct FmtArgs {
     /// Check if files are already formatted (exits 1 if changes needed)
     #[arg(long = "check")]
     check: bool,
+
+    /// Emit W3C Canonical XML (C14N 1.0) for XML documents
+    #[arg(long = "c14n")]
+    c14n: bool,
 
     /// Overwrite input file(s) in-place
     #[arg(short = 'i', long = "in-place")]
@@ -621,6 +676,156 @@ struct RedactArgs {
     indent: usize,
 }
 
+#[derive(Args, Debug)]
+struct StatsArgs {
+    /// Path to dataset file (omit or use '-' for stdin)
+    input: Option<String>,
+
+    /// Source format override
+    #[arg(short = 'f', long = "from")]
+    from: Option<String>,
+
+    /// Comma-separated columns to profile (default: all)
+    #[arg(long = "columns")]
+    columns: Option<String>,
+
+    /// Output format: table (default) or any Babbel format (json, yaml, csv, etc.)
+    #[arg(short = 't', long = "to", default_value = "table")]
+    to: String,
+
+    /// Table style when --to table is used
+    #[arg(long = "style", value_enum, default_value_t = TableStyle::Unicode)]
+    style: TableStyle,
+}
+
+#[derive(Args, Debug)]
+struct JoinArgs {
+    /// Left dataset file path
+    left: String,
+
+    /// Right dataset file path
+    right: String,
+
+    /// Common join key column name
+    #[arg(long = "on")]
+    on: Option<String>,
+
+    /// Left join key column name (overrides --on)
+    #[arg(long = "left-key")]
+    left_key: Option<String>,
+
+    /// Right join key column name (overrides --on)
+    #[arg(long = "right-key")]
+    right_key: Option<String>,
+
+    /// Join type (inner, left, right, outer)
+    #[arg(long = "how", value_enum, default_value_t = JoinKind::Inner)]
+    how: JoinKind,
+
+    /// Prefix for colliding right-side columns (default: right_)
+    #[arg(long = "right-prefix", default_value = "right_")]
+    right_prefix: String,
+
+    /// Target output format (table, json, csv, parquet, etc.; default: json)
+    #[arg(short = 't', long = "to", default_value = "json")]
+    to: String,
+
+    /// Output file path (defaults to stdout)
+    #[arg(short = 'o', long = "output")]
+    output: Option<String>,
+}
+
+#[derive(Args, Debug)]
+struct ConcatArgs {
+    /// Input dataset files to concatenate
+    #[arg(required = true, num_args = 1..)]
+    inputs: Vec<String>,
+
+    /// Target output format (default: json)
+    #[arg(short = 't', long = "to", default_value = "json")]
+    to: String,
+
+    /// Emit compact output
+    #[arg(short = 'c', long = "compact")]
+    compact: bool,
+
+    /// Output file path (defaults to stdout)
+    #[arg(short = 'o', long = "output")]
+    output: Option<String>,
+}
+
+#[derive(Args, Debug)]
+struct SplitArgs {
+    /// Input dataset file (omit or use '-' for stdin)
+    input: Option<String>,
+
+    /// Source format override
+    #[arg(short = 'f', long = "from")]
+    from: Option<String>,
+
+    /// Number of rows/items per shard
+    #[arg(long = "rows", default_value_t = 1000)]
+    rows: usize,
+
+    /// Output directory for shard files
+    #[arg(long = "out-dir", default_value = ".")]
+    out_dir: String,
+
+    /// File prefix for shards (default: part)
+    #[arg(long = "prefix", default_value = "part")]
+    prefix: String,
+
+    /// Target format for shard files (defaults to input format)
+    #[arg(short = 't', long = "to")]
+    to: Option<String>,
+}
+
+#[derive(Args, Debug)]
+struct XpathArgs {
+    /// W3C XPath 1.0 expression (e.g. '//book[@price<20]/title')
+    expr: String,
+
+    /// Path to XML file (omit or use '-' for stdin)
+    input: Option<String>,
+
+    /// Raw text output (one match per line)
+    #[arg(short = 'r', long = "raw-output")]
+    raw_output: bool,
+
+    /// Exit with status 1 if no nodes match or boolean result is false
+    #[arg(short = 'e', long = "exit-status")]
+    exit_status: bool,
+}
+
+#[derive(Args, Debug)]
+struct TemplateArgs {
+    /// Path to Mustache/Handlebars template file
+    #[arg(long = "tpl")]
+    tpl: String,
+
+    /// Path to data file in any of the 18 formats (omit or use '-' for stdin)
+    input: Option<String>,
+
+    /// Source format override
+    #[arg(short = 'f', long = "from")]
+    from: Option<String>,
+
+    /// Re-run automatically when data or template file changes
+    #[arg(long = "watch")]
+    watch: bool,
+
+    /// Output file path (defaults to stdout)
+    #[arg(short = 'o', long = "output")]
+    output: Option<String>,
+}
+
+#[derive(Args, Debug)]
+struct FormatsArgs {
+    /// Table border style
+    #[arg(long = "style", value_enum, default_value_t = TableStyle::Unicode)]
+    style: TableStyle,
+}
+
 fn main() {
     let cli = Cli::parse();
     if let Err(err) = run(cli) {
@@ -659,6 +864,13 @@ fn run(cli: Cli) -> Result<(), CliError> {
         Commands::Table(args) => cmd_table(args),
         Commands::Codegen(args) => cmd_codegen(args),
         Commands::Redact(args) => cmd_redact(args, color),
+        Commands::Stats(args) => cmd_stats(args, color),
+        Commands::Join(args) => cmd_join(args, color),
+        Commands::Concat(args) => cmd_concat(args, color),
+        Commands::Split(args) => cmd_split(args),
+        Commands::Xpath(args) => cmd_xpath(args, color),
+        Commands::Template(args) => cmd_template(args),
+        Commands::Formats(args) => cmd_formats(args),
         #[cfg(feature = "completions")]
         Commands::Completions(args) => cmd_completions(args),
     }
@@ -718,12 +930,115 @@ fn substitute_vars(expr: &str, vars: &[(String, String)]) -> String {
 }
 
 fn cmd_query(args: QueryArgs, color: ColorMode) -> Result<(), CliError> {
+    if args.watch {
+        let Some(ref path) = args.input else {
+            return Err(CliError::Usage(
+                "--watch requires an input file path".into(),
+            ));
+        };
+        let mut last_mod: Option<SystemTime> = None;
+        loop {
+            let cur_mod = fs::metadata(path).and_then(|m| m.modified()).ok();
+            if cur_mod != last_mod {
+                last_mod = cur_mod;
+                let mut single = QueryArgs {
+                    input: args.input.clone(),
+                    query: args.query.clone(),
+                    from: args.from.clone(),
+                    transform: args.transform.clone(),
+                    to: args.to.clone(),
+                    first: args.first,
+                    raw_output: args.raw_output,
+                    exit_status: false,
+                    compact: args.compact,
+                    sort_keys: args.sort_keys,
+                    null_input: args.null_input,
+                    slurp: args.slurp,
+                    doc: args.doc,
+                    args: args.args.clone(),
+                    stream: args.stream,
+                    watch: false,
+                    output: args.output.clone(),
+                    indent: args.indent,
+                };
+                if let Err(e) = cmd_query_once(&mut single, color) {
+                    eprintln!("error: {:?}", e);
+                }
+            }
+            std::thread::sleep(Duration::from_millis(250));
+        }
+    }
+    let mut owned = args;
+    cmd_query_once(&mut owned, color)
+}
+
+fn cmd_query_once(args: &mut QueryArgs, color: ColorMode) -> Result<(), CliError> {
     let mut vars = Vec::new();
     for kv in &args.args {
         let (k, v) = kv.split_once('=').ok_or_else(|| {
             CliError::Usage(format!("invalid --arg '{}': expected key=value", kv))
         })?;
         vars.push((k.trim().to_string(), v.to_string()));
+    }
+
+    let query_expr = substitute_vars(&args.query, &vars);
+
+    // O(1) RAM line-by-line JSONL streaming mode
+    if args.stream {
+        let json_engine = registry()
+            .get("json")
+            .ok_or_else(|| CliError::Format("json engine missing".into()))?;
+        let reader: Box<dyn BufRead> = match args.input.as_deref() {
+            None | Some("-") => Box::new(BufReader::new(std::io::stdin())),
+            Some(p) => {
+                let f = fs::File::open(p)
+                    .map_err(|e| CliError::Io(format!("failed to open '{}': {}", p, e)))?;
+                Box::new(BufReader::new(f))
+            }
+        };
+        let mut any_truthy = false;
+        for line_res in reader.lines() {
+            let line = line_res.map_err(|e| CliError::Io(format!("stream read error: {}", e)))?;
+            let trimmed = line.trim();
+            if trimmed.is_empty() {
+                continue;
+            }
+            let val = json_engine
+                .parse_str(trimmed)
+                .map_err(|e| CliError::Format(format!("stream parse error: {}", e)))?;
+            let mut out_val = if query_expr.trim() == "$" || query_expr.trim().is_empty() {
+                val
+            } else {
+                let res = jsonpath_query(&val, &query_expr)
+                    .map_err(|e| CliError::Format(format!("query error: {}", e)))?;
+                if args.first {
+                    res.into_iter().next().cloned().unwrap_or(Value::Null)
+                } else {
+                    Value::Array(res.into_iter().cloned().collect())
+                }
+            };
+            if let Some(ref expr) = args.transform {
+                let sub = substitute_vars(expr, &vars);
+                out_val = transform(&out_val, &sub)
+                    .map_err(|e| CliError::Format(format!("transform error: {}", e)))?;
+            }
+            if !matches!(&out_val, Value::Null | Value::Bool(false))
+                && !matches!(&out_val, Value::Array(a) if a.is_empty())
+            {
+                any_truthy = true;
+            }
+            if args.raw_output {
+                println!("{}", format_raw_value(&out_val));
+            } else {
+                let mut buf = Buffer::new();
+                out_val.serialize_json(&mut buf);
+                println!("{}", buf.to_string());
+            }
+        }
+        if args.exit_status && !any_truthy {
+            return Err(CliError::ExitCode(1));
+        }
+        return Ok(());
     }
 
     let val = if args.null_input {
@@ -748,7 +1063,6 @@ fn cmd_query(args: QueryArgs, color: ColorMode) -> Result<(), CliError> {
         }
     };
 
-    let query_expr = substitute_vars(&args.query, &vars);
     let mut output_val = if query_expr.trim() == "$" || query_expr.trim().is_empty() {
         val
     } else {
@@ -1251,11 +1565,72 @@ fn cmd_patch(args: PatchArgs, color: ColorMode) -> Result<(), CliError> {
 }
 
 fn cmd_validate(args: ValidateArgs) -> Result<(), CliError> {
-    let (schema_bytes, s_ext, s_label) = read_input(Some(&args.schema))?;
-    let schema_engine = detect_engine(None, s_ext.as_deref(), Some(&schema_bytes))?;
-    let schema_val = parse_value(schema_engine.as_ref(), &schema_bytes, &s_label)?;
-    let compiled = CompiledSchema::compile(&schema_val)
-        .map_err(|e| CliError::Format(format!("failed to compile schema: {}", e)))?;
+    let cfg = BabbelConfig::load();
+    let schema_path = match args.schema.clone() {
+        Some(s) => s,
+        None => args
+            .inputs
+            .first()
+            .and_then(|inp| cfg.schema_for(inp))
+            .map(|s| s.to_string())
+            .ok_or_else(|| {
+                CliError::Usage(
+                    "missing --schema <PATH> (and no matching rule in .babbel.toml)".into(),
+                )
+            })?,
+    };
+
+    let (schema_bytes, s_ext, s_label) = read_input(Some(&schema_path))?;
+    let effective_kind = match args.schema_type {
+        SchemaKind::Auto => match s_ext.as_deref() {
+            Some("xsd") => SchemaKind::Xsd,
+            Some("dtd") => SchemaKind::Dtd,
+            Some("avsc") => SchemaKind::Avro,
+            _ => SchemaKind::Json,
+        },
+        other => other,
+    };
+
+    let compiled_json = if effective_kind == SchemaKind::Json {
+        let schema_engine = detect_engine(None, s_ext.as_deref(), Some(&schema_bytes))?;
+        let schema_val = parse_value(schema_engine.as_ref(), &schema_bytes, &s_label)?;
+        Some(
+            CompiledSchema::compile(&schema_val)
+                .map_err(|e| CliError::Format(format!("failed to compile JSON Schema: {}", e)))?,
+        )
+    } else {
+        None
+    };
+    let compiled_xsd = if effective_kind == SchemaKind::Xsd {
+        let xsd_str = std::str::from_utf8(&schema_bytes)
+            .map_err(|_| CliError::Format("XSD schema must be valid UTF-8".into()))?;
+        let mut v = babbel::xml::XsdValidator::new();
+        v.parse_schema(xsd_str)
+            .map_err(|e| CliError::Format(format!("failed to parse XSD schema: {}", e)))?;
+        Some(v)
+    } else {
+        None
+    };
+    let compiled_dtd = if effective_kind == SchemaKind::Dtd {
+        let dtd_str = std::str::from_utf8(&schema_bytes)
+            .map_err(|_| CliError::Format("DTD schema must be valid UTF-8".into()))?;
+        let mut v = babbel::xml::DtdValidator::new();
+        v.parse_subset(dtd_str)
+            .map_err(|e| CliError::Format(format!("failed to parse DTD subset: {}", e)))?;
+        Some(v)
+    } else {
+        None
+    };
+    let compiled_avro = if effective_kind == SchemaKind::Avro {
+        let avsc_str = std::str::from_utf8(&schema_bytes)
+            .map_err(|_| CliError::Format("Avro schema must be valid UTF-8".into()))?;
+        Some(
+            babbel::avro::AvroSchema::parse_str(avsc_str)
+                .map_err(|e| CliError::Format(format!("failed to parse Avro schema: {}", e)))?,
+        )
+    } else {
+        None
+    };
 
     let mut all_valid = true;
     let mut json_reports: Vec<Value> = Vec::new();
@@ -1263,13 +1638,56 @@ fn cmd_validate(args: ValidateArgs) -> Result<(), CliError> {
 
     for input_path in &args.inputs {
         let (input_bytes, ext, label) = read_input(Some(input_path))?;
-        let engine = detect_engine(None, ext.as_deref(), Some(&input_bytes))?;
-        let val = parse_value(engine.as_ref(), &input_bytes, &label)?;
 
-        match compiled.validate(&val) {
-            Ok(()) => match args.output_format {
+        let validation_errs: Vec<(String, String, String)> = match effective_kind {
+            SchemaKind::Json | SchemaKind::Auto => {
+                let engine = detect_engine(None, ext.as_deref(), Some(&input_bytes))?;
+                let val = parse_value(engine.as_ref(), &input_bytes, &label)?;
+                match compiled_json.as_ref().unwrap().validate(&val) {
+                    Ok(()) => Vec::new(),
+                    Err(errs) => errs
+                        .into_iter()
+                        .map(|e| (e.keyword.to_string(), e.pointer, e.message))
+                        .collect(),
+                }
+            }
+            SchemaKind::Xsd => {
+                let xml_str = std::str::from_utf8(&input_bytes)
+                    .map_err(|_| CliError::Format(format!("'{}' is not valid UTF-8 XML", label)))?;
+                let doc = babbel::xml::parse(xml_str).map_err(|e| {
+                    CliError::Format(format!("XML parse error in '{}': {}", label, e))
+                })?;
+                match compiled_xsd.as_ref().unwrap().validate(&doc) {
+                    Ok(()) => Vec::new(),
+                    Err(e) => vec![("xsd".into(), "/".into(), e.to_string())],
+                }
+            }
+            SchemaKind::Dtd => {
+                let xml_str = std::str::from_utf8(&input_bytes)
+                    .map_err(|_| CliError::Format(format!("'{}' is not valid UTF-8 XML", label)))?;
+                let doc = babbel::xml::parse(xml_str).map_err(|e| {
+                    CliError::Format(format!("XML parse error in '{}': {}", label, e))
+                })?;
+                match compiled_dtd.as_ref().unwrap().validate(&doc) {
+                    Ok(()) => Vec::new(),
+                    Err(e) => vec![("dtd".into(), "/".into(), e.to_string())],
+                }
+            }
+            SchemaKind::Avro => {
+                let schema = compiled_avro.as_ref().unwrap();
+                let engine = detect_engine(None, ext.as_deref(), Some(&input_bytes))?;
+                let val = parse_value(engine.as_ref(), &input_bytes, &label)?;
+                match babbel::avro::to_vec_with_schema(&val, schema) {
+                    Ok(_) => Vec::new(),
+                    Err(e) => vec![("avro".into(), "/".into(), e.to_string())],
+                }
+            }
+        };
+
+        if validation_errs.is_empty() {
+            match args.output_format {
                 ValidateOutputFormat::Text => {
-                    println!("VALID: '{}' conforms to schema '{}'", label, args.schema);
+                    println!("VALID: '{}' conforms to schema '{}'", label, schema_path);
                 }
                 ValidateOutputFormat::Json => {
                     json_reports.push(Value::Object(vec![
@@ -1279,73 +1697,63 @@ fn cmd_validate(args: ValidateArgs) -> Result<(), CliError> {
                     ]));
                 }
                 ValidateOutputFormat::Sarif => {}
-            },
-            Err(errors) => {
-                all_valid = false;
-                match args.output_format {
-                    ValidateOutputFormat::Text => {
-                        eprintln!(
-                            "INVALID: '{}' violates schema ({} errors):",
-                            label,
-                            errors.len()
-                        );
-                        for err in errors {
-                            eprintln!(
-                                "  - [{}] at '{}': {}",
-                                err.keyword, err.pointer, err.message
-                            );
-                        }
+            }
+        } else {
+            all_valid = false;
+            match args.output_format {
+                ValidateOutputFormat::Text => {
+                    eprintln!(
+                        "INVALID: '{}' violates schema ({} errors):",
+                        label,
+                        validation_errs.len()
+                    );
+                    for (kw, ptr, msg) in &validation_errs {
+                        eprintln!("  - [{}] at '{}': {}", kw, ptr, msg);
                     }
-                    ValidateOutputFormat::Json => {
-                        let errs: Vec<Value> = errors
-                            .into_iter()
-                            .map(|err| {
-                                Value::Object(vec![
-                                    ("keyword".into(), Value::String(err.keyword.to_string())),
-                                    ("pointer".into(), Value::String(err.pointer)),
-                                    ("message".into(), Value::String(err.message)),
-                                ])
-                            })
-                            .collect();
-                        json_reports.push(Value::Object(vec![
-                            ("file".into(), Value::String(label)),
-                            ("valid".into(), Value::Bool(false)),
-                            ("errors".into(), Value::Array(errs)),
-                        ]));
-                    }
-                    ValidateOutputFormat::Sarif => {
-                        for err in errors {
-                            sarif_results.push(Value::Object(vec![
-                                (
-                                    "ruleId".into(),
-                                    Value::String(format!("schema/{}", err.keyword)),
-                                ),
-                                ("level".into(), Value::String("error".into())),
-                                (
-                                    "message".into(),
+                }
+                ValidateOutputFormat::Json => {
+                    let errs: Vec<Value> = validation_errs
+                        .into_iter()
+                        .map(|(kw, ptr, msg)| {
+                            Value::Object(vec![
+                                ("keyword".into(), Value::String(kw)),
+                                ("pointer".into(), Value::String(ptr)),
+                                ("message".into(), Value::String(msg)),
+                            ])
+                        })
+                        .collect();
+                    json_reports.push(Value::Object(vec![
+                        ("file".into(), Value::String(label)),
+                        ("valid".into(), Value::Bool(false)),
+                        ("errors".into(), Value::Array(errs)),
+                    ]));
+                }
+                ValidateOutputFormat::Sarif => {
+                    for (kw, ptr, msg) in validation_errs {
+                        sarif_results.push(Value::Object(vec![
+                            ("ruleId".into(), Value::String(format!("schema/{}", kw))),
+                            ("level".into(), Value::String("error".into())),
+                            (
+                                "message".into(),
+                                Value::Object(vec![(
+                                    "text".into(),
+                                    Value::String(format!("at '{}': {}", ptr, msg)),
+                                )]),
+                            ),
+                            (
+                                "locations".into(),
+                                Value::Array(vec![Value::Object(vec![(
+                                    "physicalLocation".into(),
                                     Value::Object(vec![(
-                                        "text".into(),
-                                        Value::String(format!(
-                                            "at '{}': {}",
-                                            err.pointer, err.message
-                                        )),
-                                    )]),
-                                ),
-                                (
-                                    "locations".into(),
-                                    Value::Array(vec![Value::Object(vec![(
-                                        "physicalLocation".into(),
+                                        "artifactLocation".into(),
                                         Value::Object(vec![(
-                                            "artifactLocation".into(),
-                                            Value::Object(vec![(
-                                                "uri".into(),
-                                                Value::String(label.clone()),
-                                            )]),
+                                            "uri".into(),
+                                            Value::String(label.clone()),
                                         )]),
-                                    )])]),
-                                ),
-                            ]));
-                        }
+                                    )]),
+                                )])]),
+                            ),
+                        ]));
                     }
                 }
             }
@@ -1410,19 +1818,30 @@ fn cmd_fmt(args: FmtArgs, color: ColorMode) -> Result<(), CliError> {
     for input_opt in inputs {
         let (input_bytes, ext, label) = read_input(input_opt.as_deref())?;
         let engine = detect_engine(args.from.as_deref(), ext.as_deref(), Some(&input_bytes))?;
-        let mut val = parse_value(engine.as_ref(), &input_bytes, &label)?;
-        if args.sort_keys {
-            val.sort_keys_recursive();
-        }
 
-        let mut dest = Buffer::new();
-        engine
-            .emit_pretty(&val, &mut dest, args.indent)
-            .map_err(|e| CliError::Format(format!("failed to format output: {}", e)))?;
-        let mut out_bytes = dest.into_vec();
-        if !engine.is_binary() && !out_bytes.ends_with(b"\n") {
-            out_bytes.push(b'\n');
-        }
+        let out_bytes = if args.c14n {
+            let xml_str = std::str::from_utf8(&input_bytes)
+                .map_err(|_| CliError::Format(format!("'{}' is not valid UTF-8 XML", label)))?;
+            let doc = babbel::xml::parse(xml_str)
+                .map_err(|e| CliError::Format(format!("XML parse error: {}", e)))?;
+            let c14n_str = babbel::xml::canonicalize(&doc);
+            c14n_str.into_bytes()
+        } else {
+            let mut val = parse_value(engine.as_ref(), &input_bytes, &label)?;
+            if args.sort_keys {
+                val.sort_keys_recursive();
+            }
+
+            let mut dest = Buffer::new();
+            engine
+                .emit_pretty(&val, &mut dest, args.indent)
+                .map_err(|e| CliError::Format(format!("failed to format output: {}", e)))?;
+            let mut b = dest.into_vec();
+            if !engine.is_binary() && !b.ends_with(b"\n") {
+                b.push(b'\n');
+            }
+            b
+        };
 
         if args.check {
             let norm_in = std::str::from_utf8(&input_bytes)
@@ -1670,5 +2089,283 @@ fn cmd_completions(args: CompletionsArgs) -> Result<(), CliError> {
     let mut cmd = Cli::command();
     let bin_name = cmd.get_name().to_string();
     generate(args.shell, &mut cmd, bin_name, &mut std::io::stdout());
+    Ok(())
+}
+
+fn cmd_stats(args: StatsArgs, color: ColorMode) -> Result<(), CliError> {
+    let (input_bytes, ext, label) = read_input(args.input.as_deref())?;
+    let engine = detect_engine(args.from.as_deref(), ext.as_deref(), Some(&input_bytes))?;
+    let val = parse_value(engine.as_ref(), &input_bytes, &label)?;
+
+    let cols: Option<Vec<String>> = args.columns.map(|c| {
+        c.split(',')
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty())
+            .collect()
+    });
+    let stats_val = compute_stats(&val, cols.as_deref())?;
+
+    if args.to.eq_ignore_ascii_case("table") {
+        let rendered = render_table(&stats_val, args.style, None, None, 0, None, 32);
+        print!("{}", rendered);
+        Ok(())
+    } else {
+        let dst = detect_engine(Some(&args.to), None, None)?;
+        let mut dest = Buffer::new();
+        dst.serialize(&stats_val, &mut dest, &FormatOptions::pretty())
+            .map_err(|e| CliError::Format(format!("failed to serialize stats: {}", e)))?;
+        write_output(
+            &dest.into_vec(),
+            None,
+            dst.is_binary(),
+            Some(dst.format_id()),
+            color,
+        )
+    }
+}
+
+fn cmd_join(args: JoinArgs, color: ColorMode) -> Result<(), CliError> {
+    let left_key = args
+        .left_key
+        .as_deref()
+        .or(args.on.as_deref())
+        .ok_or_else(|| CliError::Usage("specify --on <col> or --left-key/--right-key".into()))?;
+    let right_key = args
+        .right_key
+        .as_deref()
+        .or(args.on.as_deref())
+        .ok_or_else(|| CliError::Usage("specify --on <col> or --left-key/--right-key".into()))?;
+
+    let (lbytes, lext, llabel) = read_input(Some(&args.left))?;
+    let (rbytes, rext, rlabel) = read_input(Some(&args.right))?;
+    let leng = detect_engine(None, lext.as_deref(), Some(&lbytes))?;
+    let reng = detect_engine(None, rext.as_deref(), Some(&rbytes))?;
+
+    let lval = parse_value(leng.as_ref(), &lbytes, &llabel)?;
+    let rval = parse_value(reng.as_ref(), &rbytes, &rlabel)?;
+
+    let joined = relational_join(
+        &lval,
+        &rval,
+        left_key,
+        right_key,
+        args.how,
+        &args.right_prefix,
+    )?;
+
+    if args.to.eq_ignore_ascii_case("table") && args.output.is_none() {
+        print!(
+            "{}",
+            render_table(&joined, TableStyle::Unicode, None, None, 0, None, 48)
+        );
+        Ok(())
+    } else {
+        let dst = detect_engine(Some(&args.to), None, None)?;
+        let mut dest = Buffer::new();
+        dst.serialize(&joined, &mut dest, &FormatOptions::pretty())
+            .map_err(|e| CliError::Format(format!("failed to serialize join output: {}", e)))?;
+        write_output(
+            &dest.into_vec(),
+            args.output.as_deref(),
+            dst.is_binary(),
+            Some(dst.format_id()),
+            color,
+        )
+    }
+}
+
+fn cmd_concat(args: ConcatArgs, color: ColorMode) -> Result<(), CliError> {
+    let mut combined: Vec<Value> = Vec::new();
+    for path in &args.inputs {
+        let (bytes, ext, label) = read_input(Some(path))?;
+        let eng = detect_engine(None, ext.as_deref(), Some(&bytes))?;
+        let val = parse_value(eng.as_ref(), &bytes, &label)?;
+        match val {
+            Value::Array(items) => combined.extend(items),
+            single => combined.push(single),
+        }
+    }
+    let out_val = Value::Array(combined);
+    let dst = detect_engine(Some(&args.to), None, None)?;
+    let mut dest = Buffer::new();
+    let opts = if args.compact {
+        FormatOptions::compact()
+    } else {
+        FormatOptions::pretty()
+    };
+    dst.serialize(&out_val, &mut dest, &opts)
+        .map_err(|e| CliError::Format(format!("failed to serialize concat output: {}", e)))?;
+    write_output(
+        &dest.into_vec(),
+        args.output.as_deref(),
+        dst.is_binary(),
+        Some(dst.format_id()),
+        color,
+    )
+}
+
+fn cmd_split(args: SplitArgs) -> Result<(), CliError> {
+    if args.rows == 0 {
+        return Err(CliError::Usage("--rows must be >= 1".into()));
+    }
+    let (bytes, ext, label) = read_input(args.input.as_deref())?;
+    let src_eng = detect_engine(args.from.as_deref(), ext.as_deref(), Some(&bytes))?;
+    let val = parse_value(src_eng.as_ref(), &bytes, &label)?;
+
+    let items = match val {
+        Value::Array(arr) => arr,
+        other => vec![other],
+    };
+
+    let dst_eng = match args.to.as_deref() {
+        Some(t) => detect_engine(Some(t), None, None)?,
+        None => src_eng,
+    };
+    let out_ext = dst_eng
+        .file_extensions()
+        .first()
+        .copied()
+        .unwrap_or(dst_eng.format_id());
+
+    fs::create_dir_all(&args.out_dir).map_err(|e| {
+        CliError::Io(format!(
+            "failed to create output dir '{}': {}",
+            args.out_dir, e
+        ))
+    })?;
+
+    let mut shard_count = 0usize;
+    for (idx, chunk) in items.chunks(args.rows).enumerate() {
+        shard_count += 1;
+        let shard_val = Value::Array(chunk.to_vec());
+        let mut dest = Buffer::new();
+        dst_eng
+            .serialize(&shard_val, &mut dest, &FormatOptions::pretty())
+            .map_err(|e| CliError::Format(format!("failed to serialize shard: {}", e)))?;
+        let filename = format!("{}_{:04}.{}", args.prefix, idx + 1, out_ext);
+        let full_path = Path::new(&args.out_dir).join(filename);
+        fs::write(&full_path, dest.into_vec()).map_err(|e| {
+            CliError::Io(format!("failed to write '{}': {}", full_path.display(), e))
+        })?;
+    }
+    println!(
+        "Wrote {} shard(s) ({} total rows) into '{}'",
+        shard_count,
+        items.len(),
+        args.out_dir
+    );
+    Ok(())
+}
+
+fn cmd_xpath(args: XpathArgs, color: ColorMode) -> Result<(), CliError> {
+    let (bytes, _, label) = read_input(args.input.as_deref())?;
+    let xml_str = std::str::from_utf8(&bytes)
+        .map_err(|_| CliError::Format(format!("'{}' is not valid UTF-8 XML", label)))?;
+    let doc = babbel::xml::parse(xml_str)
+        .map_err(|e| CliError::Format(format!("XML parse error: {}", e)))?;
+    let engine = babbel::xml::XPathEngine::new(&doc);
+    let res = engine
+        .evaluate(&args.expr, None)
+        .map_err(|e| CliError::Format(format!("XPath evaluation error: {}", e)))?;
+
+    let val = match res {
+        babbel::xml::XPathValue::Boolean(b) => Value::Bool(b),
+        babbel::xml::XPathValue::Number(n) => Value::Float(n),
+        babbel::xml::XPathValue::String(s) => Value::String(s),
+        babbel::xml::XPathValue::NodeSet(ids) => {
+            let items: Vec<Value> = ids
+                .into_iter()
+                .map(|id| Value::String(doc.get_text_content(id)))
+                .collect();
+            Value::Array(items)
+        }
+    };
+
+    let is_falsy = match &val {
+        Value::Bool(false) | Value::Null => true,
+        Value::Array(a) if a.is_empty() => true,
+        _ => false,
+    };
+
+    if args.raw_output {
+        println!("{}", format_raw_value(&val));
+    } else {
+        let mut dest = Buffer::new();
+        babbel::core::JsonEmitter.emit_pretty_to_dest(&val, &mut dest, 2, 0);
+        write_output(&dest.into_vec(), None, false, Some("json"), color)?;
+    }
+
+    if args.exit_status && is_falsy {
+        return Err(CliError::ExitCode(1));
+    }
+    Ok(())
+}
+
+fn cmd_template(args: TemplateArgs) -> Result<(), CliError> {
+    let render_once = || -> Result<(), CliError> {
+        let tpl_str = fs::read_to_string(&args.tpl)
+            .map_err(|e| CliError::Io(format!("failed to read template '{}': {}", args.tpl, e)))?;
+        let (bytes, ext, label) = read_input(args.input.as_deref())?;
+        let eng = detect_engine(args.from.as_deref(), ext.as_deref(), Some(&bytes))?;
+        let val = parse_value(eng.as_ref(), &bytes, &label)?;
+        let rendered = render_template(&tpl_str, &val)?;
+        write_output(
+            rendered.as_bytes(),
+            args.output.as_deref(),
+            false,
+            None,
+            ColorMode::Never,
+        )
+    };
+
+    if args.watch {
+        let mut last_tpl = None;
+        let mut last_in = None;
+        loop {
+            let cur_tpl = fs::metadata(&args.tpl).and_then(|m| m.modified()).ok();
+            let cur_in = args
+                .input
+                .as_deref()
+                .and_then(|p| fs::metadata(p).and_then(|m| m.modified()).ok());
+            if cur_tpl != last_tpl || cur_in != last_in {
+                last_tpl = cur_tpl;
+                last_in = cur_in;
+                if let Err(e) = render_once() {
+                    eprintln!("error: {:?}", e);
+                }
+            }
+            std::thread::sleep(Duration::from_millis(250));
+        }
+    } else {
+        render_once()
+    }
+}
+
+fn cmd_formats(args: FormatsArgs) -> Result<(), CliError> {
+    let reg = registry();
+    let mut ids = reg.available_formats();
+    ids.sort();
+    let rows: Vec<Value> = ids
+        .into_iter()
+        .filter_map(|id| reg.get(id))
+        .map(|eng| {
+            Value::Object(vec![
+                ("format".into(), Value::String(eng.format_id().into())),
+                (
+                    "kind".into(),
+                    Value::String(if eng.is_binary() { "binary" } else { "text" }.into()),
+                ),
+                (
+                    "extensions".into(),
+                    Value::String(eng.file_extensions().join(", ")),
+                ),
+                ("mime".into(), Value::String(eng.mime_type().into())),
+            ])
+        })
+        .collect();
+    print!(
+        "{}",
+        render_table(&Value::Array(rows), args.style, None, None, 0, None, 48)
+    );
     Ok(())
 }
