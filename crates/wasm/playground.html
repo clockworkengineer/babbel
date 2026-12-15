@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Babbel — Polyglot WASM Playground</title>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --panel: #171a23;
+      --border: #2a2f3d;
+      --fg: #e5e9f0;
+      --muted: #8b95a7;
+      --accent: #5e81ac;
+      --accent-hi: #88c0d0;
+      --ok: #a3be8c;
+      --err: #bf616a;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--fg);
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+    }
+    header {
+      padding: 14px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: var(--panel);
+    }
+    header h1 { margin: 0; font-size: 18px; color: var(--accent-hi); }
+    header span { font-size: 13px; color: var(--muted); }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 12px 20px;
+      border-bottom: 1px solid var(--border);
+      align-items: center;
+    }
+    select, input, button {
+      background: var(--panel);
+      color: var(--fg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 7px 10px;
+      font-size: 13px;
+    }
+    button {
+      background: var(--accent);
+      border-color: var(--accent);
+      cursor: pointer;
+      font-weight: 600;
+    }
+    button:hover { background: var(--accent-hi); color: #0f1117; }
+    main {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      padding: 16px 20px;
+    }
+    .pane {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .pane label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+    textarea {
+      flex: 1;
+      min-height: 360px;
+      background: var(--panel);
+      color: var(--fg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 13px;
+      line-height: 1.45;
+      resize: vertical;
+    }
+    #status {
+      padding: 8px 20px;
+      font-size: 12px;
+      border-top: 1px solid var(--border);
+      color: var(--muted);
+    }
+    #status.ok { color: var(--ok); }
+    #status.err { color: var(--err); }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Babbel Polyglot Playground (WASM)</h1>
+    <span>Convert · JSONPath · Transform · Diff · Infer Schema</span>
+  </header>
+
+  <div class="toolbar">
+    <label>Mode:
+      <select id="mode">
+        <option value="convert">Convert</option>
+        <option value="query">JSONPath Query</option>
+        <option value="transform">Transform Pipeline</option>
+        <option value="schema">Infer JSON Schema</option>
+      </select>
+    </label>
+    <label>From:
+      <select id="fromFmt"></select>
+    </label>
+    <label>To:
+      <select id="toFmt"></select>
+    </label>
+    <input id="expr" type="text" size="34" placeholder="$.users[*].name  or  .users | map(.name)" />
+    <label><input id="pretty" type="checkbox" checked /> Pretty</label>
+    <button id="runBtn">Run</button>
+  </div>
+
+  <main>
+    <div class="pane">
+      <label for="input">Input Document</label>
+      <textarea id="input">{
+  "project": "babbel",
+  "version": "0.4.0",
+  "users": [
+    { "name": "alice", "role": "admin", "score": 98 },
+    { "name": "bob", "role": "dev", "score": 87 }
+  ]
+}</textarea>
+    </div>
+    <div class="pane">
+      <label for="output">Output</label>
+      <textarea id="output" readonly></textarea>
+    </div>
+  </main>
+
+  <div id="status">Loading babbel-wasm...</div>
+
+  <script type="module">
+    import init, {
+      available_formats,
+      convert,
+      query,
+      transform_doc,
+      infer_schema_json,
+    } from "./pkg/babbel_wasm.js";
+
+    const statusEl = document.getElementById("status");
+    const modeEl = document.getElementById("mode");
+    const fromEl = document.getElementById("fromFmt");
+    const toEl = document.getElementById("toFmt");
+    const exprEl = document.getElementById("expr");
+    const prettyEl = document.getElementById("pretty");
+    const inputEl = document.getElementById("input");
+    const outputEl = document.getElementById("output");
+
+    function setStatus(msg, cls) {
+      statusEl.textContent = msg;
+      statusEl.className = cls || "";
+    }
+
+    function run() {
+      const mode = modeEl.value;
+      const from = fromEl.value;
+      const to = toEl.value;
+      const input = inputEl.value;
+      const pretty = prettyEl.checked;
+      const t0 = performance.now();
+      try {
+        let out = "";
+        if (mode === "convert") {
+          out = convert(from, to, input, pretty);
+        } else if (mode === "query") {
+          out = query(from, input, exprEl.value || "$", pretty);
+        } else if (mode === "transform") {
+          out = transform_doc(from, input, exprEl.value || ".", to, pretty);
+        } else if (mode === "schema") {
+          out = infer_schema_json(from, input, pretty);
+        }
+        outputEl.value = out;
+        setStatus(`OK (${(performance.now() - t0).toFixed(2)} ms)`, "ok");
+      } catch (err) {
+        outputEl.value = String(err);
+        setStatus(String(err), "err");
+      }
+    }
+
+    try {
+      await init();
+      const fmts = JSON.parse(available_formats()).filter((f) =>
+        ["json", "json5", "jsonc", "jsonl", "yaml", "toml", "xml", "hcl", "kdl", "ron"].includes(f)
+      );
+      for (const f of fmts) {
+        fromEl.add(new Option(f, f, f === "json", f === "json"));
+        toEl.add(new Option(f, f, f === "yaml", f === "yaml"));
+      }
+      document.getElementById("runBtn").addEventListener("click", run);
+      for (const el of [modeEl, fromEl, toEl, prettyEl]) {
+        el.addEventListener("change", run);
+      }
+      run();
+    } catch (e) {
+      setStatus("Failed to load ./pkg/babbel_wasm.js — run `wasm-pack build crates/wasm --target web --release` first.", "err");
+    }
+  </script>
+</body>
+</html>

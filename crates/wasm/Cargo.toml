@@ -1,0 +1,24 @@
+[package]
+name = "babbel-wasm"
+version.workspace = true
+edition.workspace = true
+description = "WebAssembly bindings and browser playground for Babbel polyglot serialization, JSONPath querying, diffing, patching, and schema validation"
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+documentation = "https://docs.rs/babbel-wasm"
+rust-version.workspace = true
+keywords = ["wasm", "webassembly", "json", "yaml", "jsonpath"]
+categories = ["wasm", "encoding", "parser-implementations"]
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[lints]
+workspace = true
+
+[dependencies]
+babbel = { path = "../babbel", version = "0.4.0", default-features = false, features = ["std", "all-formats", "convert"] }
+babbel_core = { path = "../babbel_core", version = "0.4.0", default-features = false, features = ["std"] }
+wasm-bindgen = "0.2"

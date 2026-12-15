@@ -244,6 +244,21 @@ impl<'a> Lexer<'a> {
         self.current_token.as_ref()
     }
 
+    /// Advance to the next token without cloning, returning the previous
+    /// `current_token` by value. `self.current_token` remains intact while
+    /// `scan_token()` inspects it for block-indicator and line-start checks.
+    #[inline]
+    pub(crate) fn advance_returning_prev(
+        &mut self,
+    ) -> Result<Option<Token>, crate::error::YamlError> {
+        let next_tok = if let Some(peeked) = self.peeked_token.take() {
+            Some(peeked)
+        } else {
+            self.scan_token()?
+        };
+        Ok(core::mem::replace(&mut self.current_token, next_tok))
+    }
+
     /// Advance to the next token
     #[inline]
     pub fn next(&mut self) -> Result<Option<Token>, crate::error::YamlError> {

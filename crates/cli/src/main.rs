@@ -12,6 +12,8 @@ mod extra_commands;
 mod io;
 mod render;
 mod template;
+#[cfg(feature = "tui")]
+mod tui;
 
 use std::fs;
 use std::io::{BufRead, BufReader, IsTerminal};
@@ -2389,5 +2391,9 @@ fn cmd_explore(args: ExploreArgs) -> Result<(), CliError> {
     let (bytes, ext, label) = read_input(args.input.as_deref())?;
     let engine = detect_engine(args.from.as_deref(), ext.as_deref(), Some(&bytes))?;
     let val = parse_value(engine.as_ref(), &bytes, &label)?;
+    #[cfg(feature = "tui")]
+    if std::io::stdin().is_terminal() && std::io::stdout().is_terminal() {
+        return tui::run_tui(val, &label, engine.format_id());
+    }
     explore::run_explorer(val, &label, engine.format_id())
 }

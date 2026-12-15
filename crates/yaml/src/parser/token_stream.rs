@@ -118,17 +118,13 @@ impl<'a> TokenStream<'a> {
         self.lexer.current()
     }
 
-    /// Advance to the next token
+    /// Advance to the next token with zero `Token` cloning.
     #[inline]
-    pub fn next(&mut self) -> Result<Option<Token>, crate::error::YamlError> {
-        // Capture the token we are about to consume so we can update
-        // flow depth *before* lexing the next token. This ensures that
-        // the lexer sees the correct `in_flow` context when scanning
-        // content inside flow collections, which is important for
-        // handling newlines and ':' correctly in cases like 5MUD.
-        let prev = self.lexer.current().cloned();
-
-        if let Some(tok) = prev.as_ref() {
+    pub fn next(&mut self) -> Result<(), crate::error::YamlError> {
+        // Inspect the token we are about to consume by reference so we can
+        // update flow depth *before* lexing the next token (while keeping
+        // `self.lexer.current_token` intact for `scan_token()`'s indicator checks).
+        if let Some(tok) = self.lexer.current() {
             match tok {
                 Token::FlowMappingStart | Token::FlowSequenceStart => {
                     // Entering a flow collection; subsequent tokens
@@ -160,23 +156,17 @@ impl<'a> TokenStream<'a> {
         // token so that its scanning rules match the current context.
         self.lexer.set_in_flow(self.flow_depth > 0);
 
-        let out = self.lexer.next();
-        if out.is_ok() {
-            self.position_counter = self.position_counter.wrapping_add(1);
-            // Remember the token we just consumed so helpers like
-            // skip_newlines_and_comments_with_flag can inspect the
-            // context of comment tokens (standalone vs inline).
-            self.last_token = prev.clone();
-        }
+        let prev = self.lexer.advance_returning_prev()?;
+        self.position_counter = self.position_counter.wrapping_add(1);
+        // Move prev into last_token with zero cloning.
+        self.last_token = prev;
         #[cfg(feature = "debug-trace")]
-        if let Ok(ref _t) = out {
-            ts_log(format!(
-                "token_stream: next {:?} -> {:?}",
-                prev,
-                self.lexer.current()
-            ));
-        }
-        out
+        ts_log(format!(
+            "token_stream: next {:?} -> {:?}",
+            self.last_token,
+            self.lexer.current()
+        ));
+        Ok(())
     }
 
     /// Returns a simple position counter for progress checks

@@ -107,17 +107,16 @@ pub fn parse(source: &mut dyn ISource) -> ParseResult<Node> {
                     ) {
                         use crate::parser::lexer::Token;
                         loop {
-                            match ts.next() {
-                                Ok(Some(t)) => {
-                                    if matches!(t, Token::DocumentEnd) {
-                                        found = true;
-                                        break;
-                                    }
-                                    if matches!(t, Token::Eof) {
-                                        break;
-                                    }
+                            if ts.next().is_err() {
+                                break;
+                            }
+                            match ts.current() {
+                                Some(Token::DocumentEnd) => {
+                                    found = true;
+                                    break;
                                 }
-                                Ok(None) | Err(_) => break,
+                                Some(Token::Eof) | None => break,
+                                _ => {}
                             }
                         }
                     }
@@ -623,30 +622,31 @@ pub fn parse(source: &mut dyn ISource) -> ParseResult<Node> {
             if let Ok(mut ts) =
                 crate::parser::token_stream::TokenStream::new(source, &directives_scan, false)
             {
-                let mut last_sig: Option<crate::parser::lexer::Token> = None;
-                let mut prev_sig: Option<crate::parser::lexer::Token> = None;
+                // 0 = none/other, 1 = DocumentStart, 2 = DocumentEnd
+                let mut last_sig: u8 = 0;
+                let mut prev_sig: u8 = 0;
                 loop {
-                    match ts.next() {
-                        Ok(Some(t)) => {
-                            if matches!(t, crate::parser::lexer::Token::Eof) {
-                                break;
-                            }
-                            if !matches!(
-                                t,
-                                crate::parser::lexer::Token::Newline
-                                    | crate::parser::lexer::Token::Indent(_)
-                                    | crate::parser::lexer::Token::Comment(_)
-                            ) {
-                                prev_sig = last_sig.take();
-                                last_sig = Some(t);
-                            }
+                    if ts.next().is_err() {
+                        break;
+                    }
+                    match ts.current() {
+                        Some(crate::parser::lexer::Token::Eof) | None => break,
+                        Some(
+                            crate::parser::lexer::Token::Newline
+                            | crate::parser::lexer::Token::Indent(_)
+                            | crate::parser::lexer::Token::Comment(_),
+                        ) => {}
+                        Some(t) => {
+                            prev_sig = last_sig;
+                            last_sig = match t {
+                                crate::parser::lexer::Token::DocumentStart => 1,
+                                crate::parser::lexer::Token::DocumentEnd => 2,
+                                _ => 0,
+                            };
                         }
-                        Ok(None) | Err(_) => break,
                     }
                 }
-                if matches!(last_sig, Some(crate::parser::lexer::Token::DocumentStart))
-                    && matches!(prev_sig, Some(crate::parser::lexer::Token::DocumentEnd))
-                {
+                if last_sig == 1 && prev_sig == 2 {
                     docs.push(Document(Vec::new()));
                 }
             }
