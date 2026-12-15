@@ -219,8 +219,259 @@ fn eval_stage(current: &Value, stage: &str) -> Result<Value, BabbelError> {
             Value::Array(items) => Ok(items.last().cloned().unwrap_or(Value::Null)),
             _ => Err(BabbelError::syntax("'last' requires an array")),
         },
+        "entries" => match current {
+            Value::Object(entries) => Ok(Value::Array(
+                entries
+                    .iter()
+                    .map(|(k, v)| {
+                        Value::Object(alloc::vec![
+                            ("key".to_string(), Value::String(k.clone())),
+                            ("value".to_string(), v.clone()),
+                        ])
+                    })
+                    .collect(),
+            )),
+            _ => Err(BabbelError::syntax("'entries' requires an object")),
+        },
+        "from_entries" => match current {
+            Value::Array(items) => {
+                let mut out = Vec::with_capacity(items.len());
+                for item in items {
+                    if let Value::Object(_) = item {
+                        let k = item
+                            .get("key")
+                            .or_else(|| item.get("name"))
+                            .and_then(|v| v.as_str())
+                            .ok_or_else(|| {
+                                BabbelError::syntax(
+                                    "'from_entries' items must have a string 'key' or 'name'",
+                                )
+                            })?;
+                        let v = item.get("value").cloned().unwrap_or(Value::Null);
+                        out.push((k.to_string(), v));
+                    } else {
+                        return Err(BabbelError::syntax(
+                            "'from_entries' requires an array of {key, value} objects",
+                        ));
+                    }
+                }
+                Ok(Value::Object(out))
+            }
+            _ => Err(BabbelError::syntax("'from_entries' requires an array")),
+        },
+        "compact" => match current {
+            Value::Array(items) => Ok(Value::Array(
+                items.iter().filter(|v| !v.is_null()).cloned().collect(),
+            )),
+            Value::Object(entries) => Ok(Value::Object(
+                entries
+                    .iter()
+                    .filter(|(_, v)| !v.is_null())
+                    .cloned()
+                    .collect(),
+            )),
+            other => Ok(other.clone()),
+        },
+        "lower" => match current {
+            Value::String(s) => Ok(Value::String(s.to_lowercase())),
+            _ => Err(BabbelError::syntax("'lower' requires a string")),
+        },
+        "upper" => match current {
+            Value::String(s) => Ok(Value::String(s.to_uppercase())),
+            _ => Err(BabbelError::syntax("'upper' requires a string")),
+        },
+        "trim" => match current {
+            Value::String(s) => Ok(Value::String(s.trim().to_string())),
+            _ => Err(BabbelError::syntax("'trim' requires a string")),
+        },
+        "to_string" => Ok(Value::String(match current {
+            Value::String(s) => s.clone(),
+            Value::Null => "null".to_string(),
+            Value::Bool(b) => if *b { "true" } else { "false" }.to_string(),
+            Value::Integer(i) => format!("{}", i),
+            Value::Float(f) => format!("{}", f),
+            other => {
+                let mut buf = crate::io::Buffer::new();
+                other.serialize_json(&mut buf);
+                buf.to_string()
+            }
+        })),
+        "to_int" => match current {
+            Value::Integer(i) => Ok(Value::Integer(*i)),
+            Value::Float(f) => Ok(Value::Integer(*f as i128)),
+            Value::Bool(b) => Ok(Value::Integer(if *b { 1 } else { 0 })),
+            Value::String(s) => s
+                .trim()
+                .parse::<i128>()
+                .map(Value::Integer)
+                .map_err(|_| BabbelError::syntax(format!("cannot convert '{}' to int", s))),
+            _ => Err(BabbelError::syntax("'to_int' requires scalar input")),
+        },
+        "to_float" => match current {
+            Value::Float(f) => Ok(Value::Float(*f)),
+            Value::Integer(i) => Ok(Value::Float(*i as f64)),
+            Value::String(s) => s
+                .trim()
+                .parse::<f64>()
+                .map(Value::Float)
+                .map_err(|_| BabbelError::syntax(format!("cannot convert '{}' to float", s))),
+            _ => Err(BabbelError::syntax("'to_float' requires scalar input")),
+        },
+        "to_bool" => Ok(Value::Bool(match current {
+            Value::Null => false,
+            Value::Bool(b) => *b,
+            Value::Integer(i) => *i != 0,
+            Value::Float(f) => *f != 0.0 && !f.is_nan(),
+            Value::String(s) => !s.is_empty() && s != "false" && s != "0",
+            Value::Bytes(b) => !b.is_empty(),
+            Value::Array(a) => !a.is_empty(),
+            Value::Object(o) => !o.is_empty(),
+        })),
         _ => {
-            if let Some(arg) = extract_func_arg(stage, "sort_by") {
+            if let Some(arg) = extract_func_arg(stage, "join") {
+                let sep = unquote_arg(arg);
+                match current {
+                    Value::Array(items) => {
+                        let parts: Vec<String> = items
+                            .iter()
+                            .map(|v| match v {
+                                Value::String(s) => s.clone(),
+                                Value::Integer(i) => format!("{}", i),
+                                Value::Float(f) => format!("{}", f),
+                                Value::Bool(b) => if *b { "true" } else { "false" }.to_string(),
+                                Value::Null => String::new(),
+                                other => {
+                                    let mut buf = crate::io::Buffer::new();
+                                    other.serialize_json(&mut buf);
+                                    buf.to_string()
+                                }
+                            })
+                            .collect();
+                        Ok(Value::String(parts.join(sep)))
+                    }
+                    _ => Err(BabbelError::syntax("'join' requires an array")),
+                }
+            } else if let Some(arg) = extract_func_arg(stage, "split") {
+                let sep = unquote_arg(arg);
+                match current {
+                    Value::String(s) => Ok(Value::Array(
+                        s.split(sep).map(|p| Value::String(p.to_string())).collect(),
+                    )),
+                    _ => Err(BabbelError::syntax("'split' requires a string")),
+                }
+            } else if let Some(arg) = extract_func_arg(stage, "replace") {
+                let (from, to) = arg.split_once(',').ok_or_else(|| {
+                    BabbelError::syntax("'replace' requires two arguments: replace(from, to)")
+                })?;
+                match current {
+                    Value::String(s) => Ok(Value::String(
+                        s.replace(unquote_arg(from.trim()), unquote_arg(to.trim())),
+                    )),
+                    _ => Err(BabbelError::syntax("'replace' requires a string")),
+                }
+            } else if let Some(arg) = extract_func_arg(stage, "startswith") {
+                let p = unquote_arg(arg);
+                match current {
+                    Value::String(s) => Ok(Value::Bool(s.starts_with(p))),
+                    _ => Ok(Value::Bool(false)),
+                }
+            } else if let Some(arg) = extract_func_arg(stage, "endswith") {
+                let p = unquote_arg(arg);
+                match current {
+                    Value::String(s) => Ok(Value::Bool(s.ends_with(p))),
+                    _ => Ok(Value::Bool(false)),
+                }
+            } else if let Some(arg) = extract_func_arg(stage, "contains") {
+                let needle = unquote_arg(arg);
+                match current {
+                    Value::String(s) => Ok(Value::Bool(s.contains(needle))),
+                    Value::Array(items) => Ok(Value::Bool(
+                        items.iter().any(|v| v.as_str() == Some(needle)),
+                    )),
+                    Value::Object(entries) => {
+                        Ok(Value::Bool(entries.iter().any(|(k, _)| k == needle)))
+                    }
+                    _ => Ok(Value::Bool(false)),
+                }
+            } else if let Some(arg) = extract_func_arg(stage, "has") {
+                let key = unquote_arg(arg);
+                match current {
+                    Value::Object(entries) => {
+                        Ok(Value::Bool(entries.iter().any(|(k, _)| k == key)))
+                    }
+                    _ => Ok(Value::Bool(false)),
+                }
+            } else if let Some(arg) = extract_func_arg(stage, "take") {
+                let n: usize = arg
+                    .trim()
+                    .parse()
+                    .map_err(|_| BabbelError::syntax("'take' requires a non-negative integer"))?;
+                match current {
+                    Value::Array(items) => {
+                        Ok(Value::Array(items.iter().take(n).cloned().collect()))
+                    }
+                    _ => Err(BabbelError::syntax("'take' requires an array")),
+                }
+            } else if let Some(arg) = extract_func_arg(stage, "skip") {
+                let n: usize = arg
+                    .trim()
+                    .parse()
+                    .map_err(|_| BabbelError::syntax("'skip' requires a non-negative integer"))?;
+                match current {
+                    Value::Array(items) => {
+                        Ok(Value::Array(items.iter().skip(n).cloned().collect()))
+                    }
+                    _ => Err(BabbelError::syntax("'skip' requires an array")),
+                }
+            } else if let Some(arg) = extract_func_arg(stage, "chunk") {
+                let n: usize =
+                    arg.trim().parse().ok().filter(|&v| v > 0).ok_or_else(|| {
+                        BabbelError::syntax("'chunk' requires a positive integer")
+                    })?;
+                match current {
+                    Value::Array(items) => Ok(Value::Array(
+                        items.chunks(n).map(|c| Value::Array(c.to_vec())).collect(),
+                    )),
+                    _ => Err(BabbelError::syntax("'chunk' requires an array")),
+                }
+            } else if let Some(arg) = extract_func_arg(stage, "default") {
+                if current.is_null() {
+                    let s = unquote_arg(arg);
+                    if let Ok(i) = s.parse::<i128>() {
+                        Ok(Value::Integer(i))
+                    } else if s == "true" {
+                        Ok(Value::Bool(true))
+                    } else if s == "false" {
+                        Ok(Value::Bool(false))
+                    } else {
+                        Ok(Value::String(s.to_string()))
+                    }
+                } else {
+                    Ok(current.clone())
+                }
+            } else if let Some(arg) = extract_func_arg(stage, "index_by") {
+                match current {
+                    Value::Array(items) => {
+                        let mut out = Vec::with_capacity(items.len());
+                        for item in items {
+                            let k = transform(item, arg).unwrap_or(Value::Null);
+                            let ks = match k {
+                                Value::String(s) => s,
+                                Value::Integer(i) => format!("{}", i),
+                                Value::Bool(b) => format!("{}", b),
+                                _ => "null".to_string(),
+                            };
+                            if let Some((_, existing)) = out.iter_mut().find(|(ek, _)| ek == &ks) {
+                                *existing = item.clone();
+                            } else {
+                                out.push((ks, item.clone()));
+                            }
+                        }
+                        Ok(Value::Object(out))
+                    }
+                    _ => Err(BabbelError::syntax("'index_by' requires an array")),
+                }
+            } else if let Some(arg) = extract_func_arg(stage, "sort_by") {
                 match current {
                     Value::Array(items) => {
                         let mut keyed: Vec<(Value, Value)> = Vec::with_capacity(items.len());
@@ -455,5 +706,17 @@ pub(crate) fn compare_value_order(a: &Value, b: &Value) -> Ordering {
             aa.len().cmp(&ab.len())
         }
         _ => Ordering::Equal,
+    }
+}
+
+#[inline]
+fn unquote_arg(s: &str) -> &str {
+    let t = s.trim();
+    if (t.starts_with('"') && t.ends_with('"') && t.len() >= 2)
+        || (t.starts_with('\'') && t.ends_with('\'') && t.len() >= 2)
+    {
+        &t[1..t.len() - 1]
+    } else {
+        t
     }
 }

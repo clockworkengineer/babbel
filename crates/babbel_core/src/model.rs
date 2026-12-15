@@ -404,6 +404,24 @@ impl Value {
         crate::patch::apply_merge_patch(self, patch);
     }
 
+    /// Recursively sorts all object keys lexicographically in-place for canonical deterministic output.
+    pub fn sort_keys_recursive(&mut self) {
+        match self {
+            Value::Object(entries) => {
+                entries.sort_by(|(a, _), (b, _)| a.cmp(b));
+                for (_, v) in entries.iter_mut() {
+                    v.sort_keys_recursive();
+                }
+            }
+            Value::Array(items) => {
+                for item in items.iter_mut() {
+                    item.sort_keys_recursive();
+                }
+            }
+            _ => {}
+        }
+    }
+
     /// Emits this value using a pluggable format emitter adhering to OCP.
     pub fn emit<E: crate::codec::FormatEmitter + ?Sized>(
         &self,
