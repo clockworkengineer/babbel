@@ -222,6 +222,15 @@ impl IDestination for StringDestination {
     fn add_bytes(&mut self, bytes: &str) {
         self.add_bytes(bytes);
     }
+    fn add_raw_bytes(&mut self, bytes: &[u8]) {
+        if let Ok(s) = core::str::from_utf8(bytes) {
+            self.add_bytes(s);
+        } else {
+            for &b in bytes {
+                self.add_byte(b);
+            }
+        }
+    }
     fn clear(&mut self) {
         self.clear();
     }

@@ -22,6 +22,7 @@ std = ["alloc"]
 alloc = []
 file-io = ["std"]
 serde = ["dep:serde", "alloc"]
+testing = ["std"]
 
 [dependencies]
 itoa = "1.0.17"

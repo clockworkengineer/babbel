@@ -1,7 +1,7 @@
 //! High-performance BSON serializer for universal `Value` AST.
 
 #[cfg(not(feature = "std"))]
-use alloc::{string::ToString, vec::Vec};
+use alloc::vec::Vec;
 
 use crate::constants::*;
 use crate::error::BsonError;
@@ -10,9 +10,7 @@ use babbel_core::{Value, io::IDestination};
 /// Helper to write raw byte slices into any [`IDestination`].
 #[inline]
 pub fn write_raw_bytes(dest: &mut dyn IDestination, bytes: &[u8]) {
-    for &b in bytes {
-        dest.add_byte(b);
-    }
+    dest.add_raw_bytes(bytes);
 }
 
 /// Serializes an element key as a null-terminated CString.
@@ -73,14 +71,12 @@ fn serialize_element(key: &str, value: &Value, buf: &mut Vec<u8>) -> Result<(), 
         Value::Array(items) => {
             buf.push(TYPE_ARRAY);
             write_cstring(key, buf);
-            let doc_bytes = encode_array_document(items)?;
-            buf.extend_from_slice(&doc_bytes);
+            encode_array_document_into(items, buf)?;
         }
         Value::Object(entries) => {
             buf.push(TYPE_DOCUMENT);
             write_cstring(key, buf);
-            let doc_bytes = encode_document_elements(entries)?;
-            buf.extend_from_slice(&doc_bytes);
+            encode_document_elements_into(entries, buf)?;
         }
     }
     Ok(())
@@ -91,31 +87,49 @@ use alloc::string::String;
 #[cfg(feature = "std")]
 use std::string::String;
 
-fn encode_document_elements(entries: &[(String, Value)]) -> Result<Vec<u8>, BsonError> {
-    let mut elements_buf = Vec::new();
-    for (k, v) in entries {
-        serialize_element(k, v, &mut elements_buf)?;
+/// Formats a `usize` index into a stack buffer without heap allocation.
+#[inline]
+fn format_usize_stack(mut n: usize, buf: &mut [u8; 20]) -> &str {
+    if n == 0 {
+        return "0";
     }
-    let total_len = (elements_buf.len() + 4 + 1) as i32;
-    let mut doc_buf = Vec::with_capacity(total_len as usize);
-    doc_buf.extend_from_slice(&total_len.to_le_bytes());
-    doc_buf.extend_from_slice(&elements_buf);
-    doc_buf.push(0x00);
-    Ok(doc_buf)
+    let mut pos = buf.len();
+    while n > 0 {
+        pos -= 1;
+        buf[pos] = b'0' + (n % 10) as u8;
+        n /= 10;
+    }
+    // SAFETY: all written bytes are ASCII digits '0'..='9'.
+    core::str::from_utf8(&buf[pos..]).unwrap_or("0")
 }
 
-fn encode_array_document(items: &[Value]) -> Result<Vec<u8>, BsonError> {
-    let mut elements_buf = Vec::new();
-    for (i, v) in items.iter().enumerate() {
-        let key = i.to_string();
-        serialize_element(&key, v, &mut elements_buf)?;
+fn encode_document_elements_into(
+    entries: &[(String, Value)],
+    buf: &mut Vec<u8>,
+) -> Result<(), BsonError> {
+    let start = buf.len();
+    buf.extend_from_slice(&[0u8; 4]);
+    for (k, v) in entries {
+        serialize_element(k, v, buf)?;
     }
-    let total_len = (elements_buf.len() + 4 + 1) as i32;
-    let mut doc_buf = Vec::with_capacity(total_len as usize);
-    doc_buf.extend_from_slice(&total_len.to_le_bytes());
-    doc_buf.extend_from_slice(&elements_buf);
-    doc_buf.push(0x00);
-    Ok(doc_buf)
+    buf.push(0x00);
+    let total_len = (buf.len() - start) as i32;
+    buf[start..start + 4].copy_from_slice(&total_len.to_le_bytes());
+    Ok(())
+}
+
+fn encode_array_document_into(items: &[Value], buf: &mut Vec<u8>) -> Result<(), BsonError> {
+    let start = buf.len();
+    buf.extend_from_slice(&[0u8; 4]);
+    let mut num_buf = [0u8; 20];
+    for (i, v) in items.iter().enumerate() {
+        let key = format_usize_stack(i, &mut num_buf);
+        serialize_element(key, v, buf)?;
+    }
+    buf.push(0x00);
+    let total_len = (buf.len() - start) as i32;
+    buf[start..start + 4].copy_from_slice(&total_len.to_le_bytes());
+    Ok(())
 }
 
 /// Serializes a universal `Value` into BSON bytes, writing to any [`IDestination`].
@@ -127,13 +141,19 @@ pub fn serialize_to_dest(value: &Value, dest: &mut dyn IDestination) -> Result<(
 
 /// Serializes a universal `Value` into a `Vec<u8>` BSON binary payload.
 pub fn to_vec(value: &Value) -> Result<Vec<u8>, BsonError> {
+    let mut buf = Vec::with_capacity(64);
     match value {
-        Value::Object(entries) => encode_document_elements(entries),
-        Value::Array(items) => encode_array_document(items),
+        Value::Object(entries) => encode_document_elements_into(entries, &mut buf)?,
+        Value::Array(items) => encode_array_document_into(items, &mut buf)?,
         other => {
-            // Primitive wrapped into root document {"value": other}
-            let entries = vec![("value".into(), other.clone())];
-            encode_document_elements(&entries)
+            // Primitive wrapped into root document {"value": other} without cloning
+            let start = buf.len();
+            buf.extend_from_slice(&[0u8; 4]);
+            serialize_element("value", other, &mut buf)?;
+            buf.push(0x00);
+            let total_len = (buf.len() - start) as i32;
+            buf[start..start + 4].copy_from_slice(&total_len.to_le_bytes());
         }
     }
+    Ok(buf)
 }

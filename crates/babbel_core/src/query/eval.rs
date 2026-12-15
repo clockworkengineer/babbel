@@ -42,7 +42,15 @@ pub fn evaluate_located<'a>(path: &QueryPath, root: &'a Value) -> Vec<LocatedNod
 
 /// Evaluates a `QueryPath` on a root `Value`, collecting mutable references to all matched nodes.
 pub fn evaluate_mut<'a>(path: &QueryPath, root: &'a mut Value) -> Vec<&'a mut Value> {
-    let root_snapshot = root.clone();
+    let has_filter = path
+        .segments
+        .iter()
+        .any(|s| matches!(s, Segment::Filter(_)));
+    let root_snapshot = if has_filter {
+        root.clone()
+    } else {
+        Value::Null
+    };
     let mut current_nodes = alloc::vec![root];
 
     for segment in &path.segments {

@@ -18,7 +18,7 @@ workspace = true
 
 [features]
 default = ["std", "json", "yaml", "xml", "bencode", "toml", "msgpack", "cbor", "bson", "ron", "kdl", "parquet", "hcl", "avro", "convert", "serde"]
-std = ["alloc", "babbel_core/std"]
+std = ["alloc", "babbel_core/std", "babbel_core/file-io"]
 alloc = ["babbel_core/alloc"]
 json = ["dep:babbel_json", "babbel_json/format-yaml", "babbel_json/format-xml", "babbel_json/format-bencode"]
 yaml = ["dep:babbel_yaml"]
@@ -37,7 +37,7 @@ convert = ["json", "yaml", "xml", "bencode", "toml", "msgpack", "cbor", "bson", 
 serde = ["dep:serde", "babbel_core/serde"]
 
 [dependencies]
-babbel_core = { path = "../babbel_core", version = "0.3.0" }
+babbel_core = { path = "../babbel_core", version = "0.3.0", default-features = false }
 babbel_json = { path = "../json", version = "0.3.0", optional = true }
 babbel_yaml = { path = "../yaml", version = "0.3.0", optional = true }
 babbel_xml = { path = "../xml", version = "0.3.0", optional = true }
@@ -54,6 +54,7 @@ babbel_avro = { path = "../avro", version = "0.3.0", optional = true }
 serde = { version = "1.0", default-features = false, features = ["alloc"], optional = true }
 
 [dev-dependencies]
+babbel_core = { path = "../babbel_core", version = "0.3.0", features = ["testing"] }
 serde = { version = "1.0", features = ["derive"] }
 
 [[bench]]

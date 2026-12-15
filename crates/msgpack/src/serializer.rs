@@ -10,9 +10,7 @@ use babbel_core::{Value, io::IDestination};
 /// Helper to write raw byte slices into any [`IDestination`].
 #[inline]
 pub fn write_raw_bytes(dest: &mut dyn IDestination, bytes: &[u8]) {
-    for &b in bytes {
-        dest.add_byte(b);
-    }
+    dest.add_raw_bytes(bytes);
 }
 
 /// Serializes a universal `Value` into MessagePack bytes, writing to any [`IDestination`].

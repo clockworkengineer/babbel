@@ -3,6 +3,19 @@ use crate::error::BabbelError;
 use crate::io::traits::IDestination;
 use crate::model::Value;
 
+const SPACES: &str = "                                ";
+
+#[inline]
+fn write_indent(dest: &mut dyn IDestination, mut count: usize) {
+    while count >= SPACES.len() {
+        dest.add_bytes(SPACES);
+        count -= SPACES.len();
+    }
+    if count > 0 {
+        dest.add_bytes(&SPACES[..count]);
+    }
+}
+
 /// Standard built-in YAML format emitter delegating to universal Value serialization.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct YamlEmitter;
@@ -25,9 +38,7 @@ impl YamlEmitter {
                 if s.contains('\n') || s.contains('"') {
                     dest.add_bytes("|\n");
                     for line in s.lines() {
-                        for _ in 0..(indent + 2) {
-                            dest.add_byte(b' ');
-                        }
+                        write_indent(dest, indent + 2);
                         dest.add_bytes(line);
                         dest.add_bytes("\n");
                     }
@@ -45,9 +56,7 @@ impl YamlEmitter {
                 }
                 dest.add_bytes("\n");
                 for item in items {
-                    for _ in 0..indent {
-                        dest.add_byte(b' ');
-                    }
+                    write_indent(dest, indent);
                     dest.add_bytes("- ");
                     self.emit_with_indent(item, dest, indent + 2);
                     dest.add_bytes("\n");
@@ -60,9 +69,7 @@ impl YamlEmitter {
                 }
                 dest.add_bytes("\n");
                 for (k, v) in entries {
-                    for _ in 0..indent {
-                        dest.add_byte(b' ');
-                    }
+                    write_indent(dest, indent);
                     dest.add_bytes(k);
                     dest.add_bytes(": ");
                     self.emit_with_indent(v, dest, indent + 2);

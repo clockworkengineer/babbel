@@ -28,6 +28,11 @@ impl FormatEngine for JsonEngine {
         Ok(Value::from(node))
     }
 
+    fn parse_str(&self, input: &str) -> Result<Value, BabbelError> {
+        let mut src = babbel_core::io::sources::SliceSource::new(input);
+        self.parse(&mut src)
+    }
+
     fn serialize(
         &self,
         value: &Value,
@@ -35,11 +40,12 @@ impl FormatEngine for JsonEngine {
         options: &FormatOptions,
     ) -> Result<(), BabbelError> {
         if options.pretty {
-            let node = crate::Node::from(value.clone());
-            let indent_spaces = options.indent.max(1);
-            let indent_str = " ".repeat(indent_spaces);
-            crate::stringify::pretty::stringify_pretty(&node, destination, &indent_str)
-                .map_err(|e| BabbelError::syntax(e.to_string()).with_format("json"))?;
+            babbel_core::JsonEmitter.emit_pretty_to_dest(
+                value,
+                destination,
+                options.indent.max(1),
+                0,
+            );
         } else {
             value.serialize_json(destination);
         }
@@ -129,11 +135,12 @@ impl FormatEngine for Json5Engine {
         options: &FormatOptions,
     ) -> Result<(), BabbelError> {
         if options.pretty {
-            let node = crate::Node::from(value.clone());
-            let indent_spaces = options.indent.max(1);
-            let indent_str = " ".repeat(indent_spaces);
-            crate::stringify::pretty::stringify_pretty(&node, destination, &indent_str)
-                .map_err(|e| BabbelError::syntax(e.to_string()).with_format("json"))?;
+            babbel_core::JsonEmitter.emit_pretty_to_dest(
+                value,
+                destination,
+                options.indent.max(1),
+                0,
+            );
         } else {
             value.serialize_json(destination);
         }

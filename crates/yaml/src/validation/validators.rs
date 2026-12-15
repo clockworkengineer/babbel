@@ -15,7 +15,7 @@
 use alloc::boxed::Box;
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
-use regex::Regex;
+use babbel_core::schema::Regex;
 
 use crate::nodes::node::{Node, Numeric};
 use crate::validation::error::ValidationError;
@@ -218,7 +218,7 @@ pub struct PatternValidator {
 impl PatternValidator {
     pub fn new(pattern: impl Into<String>) -> Self {
         let pattern_str = pattern.into();
-        let regex = Regex::new(&pattern_str).expect("Invalid regex pattern");
+        let regex = Regex::compile(&pattern_str).expect("Invalid regex pattern");
         Self {
             regex,
             pattern: pattern_str,

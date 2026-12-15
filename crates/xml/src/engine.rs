@@ -27,6 +27,11 @@ impl FormatEngine for XmlEngine {
         Ok(doc.to_value())
     }
 
+    fn parse_str(&self, input: &str) -> Result<Value, BabbelError> {
+        let doc = crate::parse(input)?;
+        Ok(doc.to_value())
+    }
+
     fn serialize(
         &self,
         value: &Value,

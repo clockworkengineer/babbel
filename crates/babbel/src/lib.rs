@@ -269,72 +269,68 @@ pub fn default_registry() -> babbel_core::FormatRegistry {
 #[cfg(feature = "convert")]
 pub use convert::Format;
 
+/// Zero-allocation static lookup of a built-in [`FormatEngine`] for a [`Format`].
+#[cfg(feature = "convert")]
+#[inline]
+fn static_engine(format: Format) -> &'static dyn FormatEngine {
+    match format {
+        Format::Json => &babbel_json::JsonEngine,
+        Format::Yaml => &babbel_yaml::YamlEngine,
+        Format::Xml => &babbel_xml::XmlEngine,
+        Format::Bencode => &babbel_bencode::BencodeEngine,
+        Format::Toml => &babbel_toml::TomlEngine,
+        Format::MsgPack => &babbel_msgpack::MsgPackEngine,
+        Format::Cbor => &babbel_cbor::CborEngine,
+        Format::Bson => &babbel_bson::BsonEngine,
+        Format::Ron => &babbel_ron::RonEngine,
+        Format::Kdl => &babbel_kdl::KdlEngine,
+        Format::Parquet => &babbel_parquet::ParquetEngine,
+        Format::Hcl => &babbel_hcl::HclEngine,
+        Format::Avro => &babbel_avro::AvroEngine,
+        Format::Json5 => &babbel_json::Json5Engine,
+        Format::Csv => &babbel_core::CsvEngine,
+        Format::Tsv => &babbel_core::TsvEngine,
+        Format::Ini => &babbel_core::IniEngine,
+        Format::JsonLines => &babbel_json::JsonLinesEngine,
+    }
+}
+
 /// Universal parse from string into [`Value`] using the specified format.
 #[cfg(feature = "convert")]
+#[inline]
 pub fn from_str(format: Format, input: &str) -> Result<Value, BabbelError> {
-    let registry = default_registry();
-    let engine = registry.get_by_id(format.as_str()).ok_or_else(|| {
-        BabbelError::unsupported(alloc::format!(
-            "format '{}' is not registered",
-            format.as_str()
-        ))
-    })?;
-    engine.parse_str(input)
+    static_engine(format).parse_str(input)
 }
 
 /// Universal parse from byte slice into [`Value`] using the specified format.
 #[cfg(feature = "convert")]
+#[inline]
 pub fn from_slice(format: Format, input: &[u8]) -> Result<Value, BabbelError> {
-    let registry = default_registry();
-    let engine = registry.get_by_id(format.as_str()).ok_or_else(|| {
-        BabbelError::unsupported(alloc::format!(
-            "format '{}' is not registered",
-            format.as_str()
-        ))
-    })?;
-    engine.parse_bytes(input)
+    static_engine(format).parse_bytes(input)
 }
 
 /// Universal serialize [`Value`] into compact UTF-8 string using the specified format.
 #[cfg(feature = "convert")]
+#[inline]
 pub fn to_string(format: Format, value: &Value) -> Result<alloc::string::String, BabbelError> {
-    let registry = default_registry();
-    let engine = registry.get_by_id(format.as_str()).ok_or_else(|| {
-        BabbelError::unsupported(alloc::format!(
-            "format '{}' is not registered",
-            format.as_str()
-        ))
-    })?;
-    engine.serialize_to_string(value, &FormatOptions::compact())
+    static_engine(format).serialize_to_string(value, &FormatOptions::compact())
 }
 
 /// Universal serialize [`Value`] into pretty-printed UTF-8 string with default indentation.
 #[cfg(feature = "convert")]
+#[inline]
 pub fn to_string_pretty(
     format: Format,
     value: &Value,
 ) -> Result<alloc::string::String, BabbelError> {
-    let registry = default_registry();
-    let engine = registry.get_by_id(format.as_str()).ok_or_else(|| {
-        BabbelError::unsupported(alloc::format!(
-            "format '{}' is not registered",
-            format.as_str()
-        ))
-    })?;
-    engine.serialize_to_string(value, &FormatOptions::pretty())
+    static_engine(format).serialize_to_string(value, &FormatOptions::pretty())
 }
 
 /// Universal serialize [`Value`] into byte vector using the specified format.
 #[cfg(feature = "convert")]
+#[inline]
 pub fn to_vec(format: Format, value: &Value) -> Result<alloc::vec::Vec<u8>, BabbelError> {
-    let registry = default_registry();
-    let engine = registry.get_by_id(format.as_str()).ok_or_else(|| {
-        BabbelError::unsupported(alloc::format!(
-            "format '{}' is not registered",
-            format.as_str()
-        ))
-    })?;
-    engine.serialize_to_vec(value, &FormatOptions::compact())
+    static_engine(format).serialize_to_vec(value, &FormatOptions::compact())
 }
 
 /// Universal cross-format string conversion.

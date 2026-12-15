@@ -34,5 +34,6 @@ run_suite "kdl" "fetch_kdl_test_suite.sh"
 run_suite "parquet" "fetch_parquet_test_suite.sh"
 run_suite "hcl" "fetch_hcl_test_suite.sh"
 run_suite "avro" "fetch_avro_test_suite.sh"
+run_suite "yaml" "fetch_yaml_test_suite.sh"
 
 echo "All requested conformance test suites checked/downloaded."

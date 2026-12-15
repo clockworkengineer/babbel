@@ -62,9 +62,9 @@ pub enum ErrorCode {
     Custom,
 }
 
-/// Unified, structured error type for polyglot serialization and parsing.
+/// Inner payload of [`BabbelError`], heap-boxed to keep `Result<T, BabbelError>` at 8 bytes.
 #[derive(Debug, Clone, PartialEq)]
-pub struct BabbelError {
+pub struct BabbelErrorInner {
     /// High-level diagnostic category
     pub code: ErrorCode,
     /// Human-readable explanation of error
@@ -75,26 +75,55 @@ pub struct BabbelError {
     pub format: Option<&'static str>,
 }
 
+/// Unified, structured error type for polyglot serialization and parsing.
+///
+/// Internally boxed so `size_of::<BabbelError>() == 8` bytes on 64-bit targets,
+/// minimizing stack pressure on the `Ok` hot path of every `Result<T, BabbelError>`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct BabbelError(alloc::boxed::Box<BabbelErrorInner>);
+
+impl core::ops::Deref for BabbelError {
+    type Target = BabbelErrorInner;
+
+    #[inline]
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
+impl core::ops::DerefMut for BabbelError {
+    #[inline]
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.0
+    }
+}
+
 impl BabbelError {
     /// Creates a new `BabbelError`.
     pub fn new(code: ErrorCode, message: impl Into<String>) -> Self {
-        Self {
+        Self(alloc::boxed::Box::new(BabbelErrorInner {
             code,
             message: message.into(),
             span: None,
             format: None,
-        }
+        }))
+    }
+
+    /// Consumes the error and returns the underlying [`BabbelErrorInner`].
+    #[inline]
+    pub fn into_inner(self) -> BabbelErrorInner {
+        *self.0
     }
 
     /// Sets the source span for this error.
     pub fn with_span(mut self, span: Span) -> Self {
-        self.span = Some(span);
+        self.0.span = Some(span);
         self
     }
 
     /// Sets the format identifier for this error.
     pub fn with_format(mut self, format: &'static str) -> Self {
-        self.format = Some(format);
+        self.0.format = Some(format);
         self
     }
 

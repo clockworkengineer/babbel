@@ -15,6 +15,15 @@ fn test_core_value_memory_size() {
         32,
         "babbel_core::Value must fit within 32 bytes (half a cache line)"
     );
+    assert_eq!(
+        size_of::<babbel_core::BabbelError>(),
+        8,
+        "babbel_core::BabbelError must be 8 bytes (boxed inner payload)"
+    );
+    assert!(
+        size_of::<babbel_core::query::Segment>() <= 48,
+        "babbel_core::query::Segment must be <= 48 bytes (FilterExpr boxed)"
+    );
 }
 
 #[test]

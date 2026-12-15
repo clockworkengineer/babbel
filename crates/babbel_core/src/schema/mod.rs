@@ -1016,7 +1016,7 @@ pub fn validate(schema: &Value, instance: &Value) -> Result<(), Vec<SchemaValida
         alloc::vec![SchemaValidationError {
             pointer: "".to_string(),
             keyword: "schema",
-            message: e.message,
+            message: e.into_inner().message,
         }]
     })?;
     compiled.validate(instance)

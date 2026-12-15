@@ -49,6 +49,10 @@ $suites = @(
     @{
         Format = "avro"
         Script = "fetch_avro_test_suite.ps1"
+    },
+    @{
+        Format = "yaml"
+        Script = "fetch_yaml_test_suite.ps1"
     }
 )
 
@@ -60,7 +64,7 @@ Write-Host "==========================================================" -Foregro
 $selected = $suites | Where-Object { $Format -eq "all" -or $_.Format -eq $Format }
 
 if ($selected.Count -eq 0) {
-    Write-Host "No test suites match format '$Format'. Available: json, toml, xml, cbor, bson, msgpack, ron, kdl, parquet, hcl, avro, all" -ForegroundColor Red
+    Write-Host "No test suites match format '$Format'. Available: json, toml, xml, cbor, bson, msgpack, ron, kdl, parquet, hcl, avro, yaml, all" -ForegroundColor Red
     exit 1
 }
 

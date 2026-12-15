@@ -42,13 +42,7 @@ impl BencodeEmitter {
                 let mut buf = itoa::Buffer::new();
                 dest.add_bytes(buf.format(b.len()));
                 dest.add_bytes(":");
-                if let Ok(s) = core::str::from_utf8(b) {
-                    dest.add_bytes(s);
-                } else {
-                    for &byte in b {
-                        dest.add_byte(byte);
-                    }
-                }
+                dest.add_raw_bytes(b);
             }
             Value::Array(items) => {
                 dest.add_bytes("l");

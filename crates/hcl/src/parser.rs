@@ -16,7 +16,6 @@ enum Directive {
 /// Parser state for HCL text input.
 pub struct HclParser<'a> {
     input: &'a str,
-    chars: Vec<(usize, char)>,
     idx: usize,
     line: usize,
     col: usize,
@@ -91,10 +90,8 @@ impl<'a> HclParser<'a> {
     /// Create a new HCL parser.
     pub fn new(input: &'a str) -> Self {
         let input = input.strip_prefix('\u{FEFF}').unwrap_or(input);
-        let chars: Vec<(usize, char)> = input.char_indices().collect();
         Self {
             input,
-            chars,
             idx: 0,
             line: 1,
             col: 1,
@@ -466,7 +463,7 @@ impl<'a> HclParser<'a> {
     }
 
     fn peek_binary_op(&self) -> Option<(&'static str, usize)> {
-        if self.idx >= self.chars.len() {
+        if self.is_eof() {
             return None;
         }
         match self.peek_char() {
@@ -1792,19 +1789,12 @@ impl<'a> HclParser<'a> {
     }
 
     fn check_keyword(&self, kw: &str) -> bool {
-        let kw_char_count = kw.chars().count();
-        let chars_left = self.chars.len() - self.idx;
-        if chars_left < kw_char_count {
+        let rest = &self.input[self.idx..];
+        if !rest.starts_with(kw) {
             return false;
         }
-        for (i, c) in kw.chars().enumerate() {
-            if self.chars[self.idx + i].1 != c {
-                return false;
-            }
-        }
         // Ensure not part of longer identifier
-        if chars_left > kw_char_count {
-            let next_c = self.chars[self.idx + kw_char_count].1;
+        if let Some(next_c) = rest[kw.len()..].chars().next() {
             if Self::is_hcl_id_continue(next_c) {
                 return false;
             }
@@ -1910,45 +1900,41 @@ impl<'a> HclParser<'a> {
         }
     }
 
+    #[inline]
     fn is_eof(&self) -> bool {
-        self.idx >= self.chars.len()
+        self.idx >= self.input.len()
     }
 
+    #[inline]
     fn peek_char(&self) -> Option<char> {
-        self.chars.get(self.idx).map(|(_, c)| *c)
+        self.input[self.idx..].chars().next()
     }
 
+    #[inline]
     fn peek_ahead(&self, n: usize) -> Option<char> {
-        self.chars.get(self.idx + n).map(|(_, c)| *c)
+        self.input[self.idx..].chars().nth(n)
     }
 
+    #[inline]
     fn bump(&mut self) -> Option<char> {
-        if self.idx < self.chars.len() {
-            let (_, c) = self.chars[self.idx];
-            self.idx += 1;
-            if c == '\n' {
-                self.line += 1;
-                self.col = 1;
-            } else {
-                self.col += 1;
-            }
-            Some(c)
+        let c = self.input[self.idx..].chars().next()?;
+        self.idx += c.len_utf8();
+        if c == '\n' {
+            self.line += 1;
+            self.col = 1;
         } else {
-            None
+            self.col += 1;
         }
+        Some(c)
     }
 
+    #[inline]
     fn get_slice(&self, start_idx: usize, end_idx: usize) -> &'a str {
-        if start_idx >= self.chars.len() {
+        let end = end_idx.min(self.input.len());
+        if start_idx >= end {
             return "";
         }
-        let byte_start = self.chars[start_idx].0;
-        let byte_end = if end_idx < self.chars.len() {
-            self.chars[end_idx].0
-        } else {
-            self.input.len()
-        };
-        &self.input[byte_start..byte_end]
+        &self.input[start_idx..end]
     }
 
     fn error(&self, msg: String) -> HclError {

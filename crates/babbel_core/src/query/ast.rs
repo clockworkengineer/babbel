@@ -43,7 +43,7 @@ pub enum Segment {
     /// Recursive descent into all descendants: `..`
     Descendant(Box<Segment>),
     /// Filter expression: `[?(<expr>)]`
-    Filter(FilterExpr),
+    Filter(Box<FilterExpr>),
 }
 
 /// A filter expression inside `[?(...)]`.

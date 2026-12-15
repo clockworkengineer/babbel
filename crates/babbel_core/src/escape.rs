@@ -101,7 +101,7 @@ pub fn write_json_escaped_string(s: &str, dest: &mut dyn IDestination) {
 
         if needs_escape {
             if i > start {
-                dest.add_bytes(core::str::from_utf8(&bytes[start..i]).unwrap_or(""));
+                dest.add_bytes(&s[start..i]);
             }
 
             match bytes[i] {
@@ -134,7 +134,7 @@ pub fn write_json_escaped_string(s: &str, dest: &mut dyn IDestination) {
     }
 
     if start < bytes.len() {
-        dest.add_bytes(core::str::from_utf8(&bytes[start..]).unwrap_or(""));
+        dest.add_bytes(&s[start..]);
     }
 
     dest.add_bytes(STR_QUOTE);
@@ -158,7 +158,7 @@ pub fn write_xml_escaped_string(s: &str, dest: &mut dyn IDestination) {
 
         if let Some(replacement) = esc {
             if i > start {
-                dest.add_bytes(core::str::from_utf8(&bytes[start..i]).unwrap_or(""));
+                dest.add_bytes(&s[start..i]);
             }
             dest.add_bytes(replacement);
             i += 1;
@@ -169,7 +169,7 @@ pub fn write_xml_escaped_string(s: &str, dest: &mut dyn IDestination) {
     }
 
     if start < bytes.len() {
-        dest.add_bytes(core::str::from_utf8(&bytes[start..]).unwrap_or(""));
+        dest.add_bytes(&s[start..]);
     }
 }
 
@@ -227,17 +227,28 @@ pub fn write_toml_escaped_string(s: &str, dest: &mut dyn IDestination) {
 
         if let Some(replacement) = esc {
             if i > start {
-                dest.add_bytes(core::str::from_utf8(&bytes[start..i]).unwrap_or(""));
+                dest.add_bytes(&s[start..i]);
             }
             dest.add_bytes(replacement);
             i += 1;
             start = i;
         } else if bytes[i] < 0x20 || bytes[i] == 0x7F {
             if i > start {
-                dest.add_bytes(core::str::from_utf8(&bytes[start..i]).unwrap_or(""));
+                dest.add_bytes(&s[start..i]);
             }
-            let hex = format!("\\u{:04x}", bytes[i]);
-            dest.add_bytes(&hex);
+            let b = bytes[i];
+            const HEX: &[u8; 16] = b"0123456789abcdef";
+            let buf = [
+                b'\\',
+                b'u',
+                b'0',
+                b'0',
+                HEX[(b >> 4) as usize],
+                HEX[(b & 0x0F) as usize],
+            ];
+            if let Ok(seq) = core::str::from_utf8(&buf) {
+                dest.add_bytes(seq);
+            }
             i += 1;
             start = i;
         } else {
@@ -246,7 +257,7 @@ pub fn write_toml_escaped_string(s: &str, dest: &mut dyn IDestination) {
     }
 
     if start < bytes.len() {
-        dest.add_bytes(core::str::from_utf8(&bytes[start..]).unwrap_or(""));
+        dest.add_bytes(&s[start..]);
     }
     dest.add_byte(b'"');
 }

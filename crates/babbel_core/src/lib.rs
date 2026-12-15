@@ -41,7 +41,7 @@ pub mod query;
 pub mod schema;
 #[cfg(feature = "serde")]
 pub mod serde_impl;
-#[cfg(feature = "std")]
+#[cfg(all(feature = "std", any(test, feature = "testing")))]
 pub mod testing;
 pub mod text;
 

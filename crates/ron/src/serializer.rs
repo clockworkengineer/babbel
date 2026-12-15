@@ -78,9 +78,15 @@ impl<'a> RonSerializer<'a> {
 
     fn write_newline_and_indent(&mut self) {
         if self.config.pretty {
+            const SPACES: &str = "                                ";
             self.dest.add_byte(b'\n');
-            for _ in 0..(self.indent_level * self.config.indent_spaces) {
-                self.dest.add_byte(b' ');
+            let mut count = self.indent_level * self.config.indent_spaces;
+            while count >= SPACES.len() {
+                self.dest.add_bytes(SPACES);
+                count -= SPACES.len();
+            }
+            if count > 0 {
+                self.dest.add_bytes(&SPACES[..count]);
             }
         }
     }
@@ -126,47 +132,100 @@ impl<'a> RonSerializer<'a> {
     }
 
     fn serialize_string(&mut self, s: &str) {
+        const HEX: &[u8; 16] = b"0123456789abcdef";
         self.dest.add_byte(b'"');
-        for ch in s.chars() {
-            match ch {
-                '"' => self.write_str("\\\""),
-                '\\' => self.write_str("\\\\"),
-                '\n' => self.write_str("\\n"),
-                '\r' => self.write_str("\\r"),
-                '\t' => self.write_str("\\t"),
-                '\u{0008}' => self.write_str("\\b"),
-                '\u{000C}' => self.write_str("\\f"),
-                '\0' => self.write_str("\\0"),
-                c if (c as u32) < 0x20 => {
-                    let hex = format!("\\x{:02x}", c as u32);
-                    self.write_str(&hex);
+        let bytes = s.as_bytes();
+        let mut start = 0;
+        let mut i = 0;
+        while i < bytes.len() {
+            let b = bytes[i];
+            let esc = match b {
+                b'"' => Some("\\\""),
+                b'\\' => Some("\\\\"),
+                b'\n' => Some("\\n"),
+                b'\r' => Some("\\r"),
+                b'\t' => Some("\\t"),
+                0x08 => Some("\\b"),
+                0x0C => Some("\\f"),
+                0x00 => Some("\\0"),
+                _ => None,
+            };
+            if let Some(replacement) = esc {
+                if i > start {
+                    self.dest.add_bytes(&s[start..i]);
                 }
-                c => {
-                    let mut buf = [0u8; 4];
-                    let encoded = c.encode_utf8(&mut buf);
-                    self.dest.add_bytes(encoded);
+                self.write_str(replacement);
+                i += 1;
+                start = i;
+            } else if b < 0x20 {
+                if i > start {
+                    self.dest.add_bytes(&s[start..i]);
                 }
+                let buf = [
+                    b'\\',
+                    b'x',
+                    HEX[(b >> 4) as usize],
+                    HEX[(b & 0x0F) as usize],
+                ];
+                if let Ok(seq) = core::str::from_utf8(&buf) {
+                    self.write_str(seq);
+                }
+                i += 1;
+                start = i;
+            } else {
+                i += 1;
             }
+        }
+        if start < bytes.len() {
+            self.dest.add_bytes(&s[start..]);
         }
         self.dest.add_byte(b'"');
     }
 
     fn serialize_bytes_literal(&mut self, bytes: &[u8]) {
+        const HEX: &[u8; 16] = b"0123456789abcdef";
         // Output as byte string literal: b"..."
         self.write_str("b\"");
-        for &b in bytes {
-            match b {
-                b'"' => self.write_str("\\\""),
-                b'\\' => self.write_str("\\\\"),
-                b'\n' => self.write_str("\\n"),
-                b'\r' => self.write_str("\\r"),
-                b'\t' => self.write_str("\\t"),
-                b if (0x20..0x7F).contains(&b) => self.dest.add_byte(b),
-                b => {
-                    let hex = format!("\\x{:02x}", b);
-                    self.write_str(&hex);
+        let mut start = 0;
+        let mut i = 0;
+        while i < bytes.len() {
+            let b = bytes[i];
+            let esc = match b {
+                b'"' => Some("\\\""),
+                b'\\' => Some("\\\\"),
+                b'\n' => Some("\\n"),
+                b'\r' => Some("\\r"),
+                b'\t' => Some("\\t"),
+                _ => None,
+            };
+            if let Some(replacement) = esc {
+                if i > start {
+                    self.dest.add_raw_bytes(&bytes[start..i]);
                 }
+                self.write_str(replacement);
+                i += 1;
+                start = i;
+            } else if (0x20..0x7F).contains(&b) {
+                i += 1;
+            } else {
+                if i > start {
+                    self.dest.add_raw_bytes(&bytes[start..i]);
+                }
+                let buf = [
+                    b'\\',
+                    b'x',
+                    HEX[(b >> 4) as usize],
+                    HEX[(b & 0x0F) as usize],
+                ];
+                if let Ok(seq) = core::str::from_utf8(&buf) {
+                    self.write_str(seq);
+                }
+                i += 1;
+                start = i;
             }
+        }
+        if start < bytes.len() {
+            self.dest.add_raw_bytes(&bytes[start..]);
         }
         self.dest.add_byte(b'"');
     }

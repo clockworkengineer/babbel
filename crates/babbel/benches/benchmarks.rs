@@ -2,6 +2,7 @@
 
 use babbel::prelude::*;
 use babbel_core::embedded::MemoryTracker;
+use std::hint::black_box;
 use std::time::Instant;
 
 struct BenchSample {
@@ -98,7 +99,10 @@ fn main() {
         // 2. Parse Benchmark
         let t0 = Instant::now();
         for _ in 0..ITERATIONS {
-            let _ = babbel::from_str(sample.format, sample.sample_text);
+            let _ = black_box(babbel::from_str(
+                sample.format,
+                black_box(sample.sample_text),
+            ));
         }
         let parse_dur = t0.elapsed();
         let parse_mb_s =
@@ -107,7 +111,7 @@ fn main() {
         // 3. Serialize Benchmark
         let t1 = Instant::now();
         for _ in 0..ITERATIONS {
-            let _ = babbel::to_string(sample.format, &parsed_val);
+            let _ = black_box(babbel::to_string(sample.format, black_box(&parsed_val)));
         }
         let emit_dur = t1.elapsed();
         let emit_mb_s =
@@ -143,7 +147,7 @@ fn main() {
 
             let t0 = Instant::now();
             for _ in 0..ITERATIONS {
-                let _ = babbel::from_slice(fmt, &bytes);
+                let _ = black_box(babbel::from_slice(fmt, black_box(&bytes)));
             }
             let parse_dur = t0.elapsed();
             let parse_mb_s =
@@ -151,7 +155,7 @@ fn main() {
 
             let t1 = Instant::now();
             for _ in 0..ITERATIONS {
-                let _ = babbel::to_vec(fmt, &base_val);
+                let _ = black_box(babbel::to_vec(fmt, black_box(&base_val)));
             }
             let emit_dur = t1.elapsed();
             let emit_mb_s = (len * ITERATIONS) as f64 / (1024.0 * 1024.0) / emit_dur.as_secs_f64();

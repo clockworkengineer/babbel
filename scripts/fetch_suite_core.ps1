@@ -5,7 +5,8 @@ param(
     [Parameter(Mandatory=$true)][string]$ZipUrl,
     [Parameter(Mandatory=$true)][string]$TargetRelativeDir,
     [Parameter(Mandatory=$true)][string]$SuiteDirName,
-    [Parameter(Mandatory=$true)][string]$MarkerFile
+    [Parameter(Mandatory=$true)][string]$MarkerFile,
+    [Parameter(Mandatory=$false)][string]$Branch = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -41,7 +42,11 @@ if (-not [string]::IsNullOrWhiteSpace($RepoUrl)) {
 
 if ($gitAvailable) {
     Write-Host "Cloning $RepoUrl via git..." -ForegroundColor Yellow
-    git clone --depth 1 $RepoUrl $suiteDir
+    if (-not [string]::IsNullOrWhiteSpace($Branch)) {
+        git clone --depth 1 --branch $Branch $RepoUrl $suiteDir
+    } else {
+        git clone --depth 1 $RepoUrl $suiteDir
+    }
 } else {
     Write-Host "Downloading archive from $ZipUrl ..." -ForegroundColor Yellow
     Invoke-WebRequest -Uri $ZipUrl -OutFile $zipPath -UseBasicParsing
@@ -51,11 +56,20 @@ if ($gitAvailable) {
 
     # If the zip extracted into a subfolder like SuiteDirName-master or SuiteDirName-main, rename it
     $candidates = @(
-        Join-Path $targetDir "$SuiteDirName-master",
-        Join-Path $targetDir "$SuiteDirName-main",
-        Join-Path $targetDir (Split-Path -Leaf $RepoUrl).Replace(".git", "-master"),
-        Join-Path $targetDir (Split-Path -Leaf $RepoUrl).Replace(".git", "-main")
+        (Join-Path $targetDir "$SuiteDirName-master"),
+        (Join-Path $targetDir "$SuiteDirName-main")
     )
+    if (-not [string]::IsNullOrWhiteSpace($Branch)) {
+        $candidates += (Join-Path $targetDir "$SuiteDirName-$Branch")
+    }
+    if (-not [string]::IsNullOrWhiteSpace($RepoUrl)) {
+        $repoLeaf = Split-Path -Leaf $RepoUrl
+        $candidates += (Join-Path $targetDir $repoLeaf.Replace(".git", "-master"))
+        $candidates += (Join-Path $targetDir $repoLeaf.Replace(".git", "-main"))
+        if (-not [string]::IsNullOrWhiteSpace($Branch)) {
+            $candidates += (Join-Path $targetDir $repoLeaf.Replace(".git", "-$Branch"))
+        }
+    }
     foreach ($cand in $candidates) {
         if ((Test-Path $cand) -and ($cand -ne $suiteDir)) {
             Rename-Item -Path $cand -NewName $SuiteDirName

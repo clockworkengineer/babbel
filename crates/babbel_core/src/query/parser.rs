@@ -102,7 +102,7 @@ impl<'a> JsonPathParser<'a> {
             let filter = self.parse_filter_expr()?;
             self.skip_whitespace();
             self.expect(']')?;
-            return Ok(alloc::vec![Segment::Filter(filter)]);
+            return Ok(alloc::vec![Segment::Filter(alloc::boxed::Box::new(filter))]);
         }
 
         if self.peek_char() == Some('*') {

@@ -40,7 +40,7 @@ use alloc::vec::Vec;
 /// Module containing constants for the library
 mod constants;
 /// Module for developer tools (debugging, inspection, diffing, tracing)
-#[cfg(feature = "alloc")]
+#[cfg(all(feature = "alloc", any(test, feature = "devtools")))]
 pub mod devtools;
 /// Module for embedded systems support
 #[cfg(any(feature = "embedded", doc))]
@@ -66,7 +66,7 @@ mod nodes;
 #[cfg(feature = "stringify")]
 pub mod stringify;
 /// Module for testing infrastructure (fuzzing, property testing, safety)
-#[cfg(feature = "alloc")]
+#[cfg(all(feature = "alloc", any(test, feature = "testing")))]
 pub mod testing;
 /// Module containing  utility functions for the YAML library
 mod utils;
@@ -353,32 +353,32 @@ pub use stringify::streaming::StreamingSerializer;
 
 // Testing API
 /// Fuzzing infrastructure for discovering bugs
-#[cfg(feature = "alloc")]
+#[cfg(all(feature = "alloc", any(test, feature = "testing")))]
 pub use testing::fuzzing::{FuzzResult, FuzzRng, YamlFuzzer, fuzz_parse, fuzz_roundtrip};
 /// Property-based testing for checking invariants
-#[cfg(feature = "alloc")]
+#[cfg(all(feature = "alloc", any(test, feature = "testing")))]
 pub use testing::property::{Property, PropertyResult, PropertySuite};
 /// Memory safety auditing tools
-#[cfg(feature = "alloc")]
+#[cfg(all(feature = "alloc", any(test, feature = "testing")))]
 pub use testing::safety::{
     MemoryStats, SafetyAudit, SafetyIssue, audit_node, calculate_memory_stats,
 };
 
 // Developer Tools API
 /// Debugging utilities
-#[cfg(feature = "alloc")]
+#[cfg(all(feature = "alloc", any(test, feature = "devtools")))]
 pub use devtools::debug::{DebugAssert, DebugContext, DebugLevel, NodeDebugger};
 /// Node diffing and comparison
-#[cfg(feature = "alloc")]
+#[cfg(all(feature = "alloc", any(test, feature = "devtools")))]
 pub use devtools::diff::{Diff, DiffResult, DiffType, diff_nodes};
 /// Node inspection and introspection
-#[cfg(feature = "alloc")]
+#[cfg(all(feature = "alloc", any(test, feature = "devtools")))]
 pub use devtools::inspect::{
     NodeInfo, NodeType, find_by_type, has_anchor, has_tag, node_depth, node_size, node_summary,
     node_type, print_tree,
 };
-#[cfg(all(feature = "alloc", feature = "std"))]
+#[cfg(all(feature = "alloc", feature = "std", any(test, feature = "devtools")))]
 pub use devtools::trace::TracedTimer;
 /// Execution tracing
-#[cfg(feature = "alloc")]
+#[cfg(all(feature = "alloc", any(test, feature = "devtools")))]
 pub use devtools::trace::{TraceEntry, TraceEvent, TraceGuard, Tracer};

@@ -259,7 +259,7 @@ pub trait FormatEngine: Send + Sync {
 
     /// Convenient parsing from UTF-8 text string.
     fn parse_str(&self, input: &str) -> Result<Value, BabbelError> {
-        let mut src = crate::io::sources::BufferSource::new(input.as_bytes());
+        let mut src = crate::io::sources::SliceSource::new(input);
         self.parse(&mut src)
     }
 
@@ -284,8 +284,7 @@ pub trait FormatEngine: Send + Sync {
         value: &Value,
         options: &FormatOptions,
     ) -> Result<alloc::string::String, BabbelError> {
-        let capacity = value.estimated_size().max(32);
-        let mut dest = crate::io::destinations::BufferDestination::with_capacity(capacity);
+        let mut dest = crate::io::destinations::BufferDestination::with_capacity(256);
         self.serialize(value, &mut dest, options)?;
         dest.into_string()
             .map_err(|_| BabbelError::encoding("output is not valid UTF-8"))
@@ -298,8 +297,7 @@ pub trait FormatEngine: Send + Sync {
         value: &Value,
         options: &FormatOptions,
     ) -> Result<alloc::vec::Vec<u8>, BabbelError> {
-        let capacity = value.estimated_size().max(32);
-        let mut dest = crate::io::destinations::BufferDestination::with_capacity(capacity);
+        let mut dest = crate::io::destinations::BufferDestination::with_capacity(256);
         self.serialize(value, &mut dest, options)?;
         Ok(dest.into_vec())
     }

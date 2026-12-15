@@ -294,10 +294,10 @@ fn decompress_page(
     match codec {
         CompressionCodec::Uncompressed => Ok(payload.to_vec()),
         CompressionCodec::Snappy => babbel_core::snappy_decompress(payload)
-            .map_err(|e| ParquetError::CorruptedPage(e.message)),
+            .map_err(|e| ParquetError::CorruptedPage(e.into_inner().message)),
         CompressionCodec::Lz4Raw | CompressionCodec::Lz4 => {
             babbel_core::lz4_decompress(payload, uncompressed_size)
-                .map_err(|e| ParquetError::CorruptedPage(e.message))
+                .map_err(|e| ParquetError::CorruptedPage(e.into_inner().message))
         }
         other => Err(ParquetError::UnsupportedCompression(alloc::format!(
             "{:?}", other

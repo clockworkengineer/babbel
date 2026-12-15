@@ -31,7 +31,6 @@ serde = ["dep:serde"]
 
 [dependencies]
 babbel_core = { path = "../babbel_core", version = "0.3.0", default-features = false }
-thiserror = "1.0"
 serde = { version = "1.0", default-features = false, features = ["alloc", "derive"], optional = true }
 
 [dev-dependencies]

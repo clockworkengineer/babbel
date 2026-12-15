@@ -85,38 +85,57 @@ fn emit_expr(
     match val {
         Value::Null => out.push_str("null"),
         Value::Bool(b) => out.push_str(if *b { "true" } else { "false" }),
-        Value::Integer(i) => out.push_str(&i.to_string()),
+        Value::Integer(i) => {
+            use core::fmt::Write;
+            let _ = write!(out, "{}", i);
+        }
         Value::Float(f) => {
             if f.is_nan() {
                 out.push_str("null");
             } else if f.is_infinite() {
                 out.push_str(if *f > 0.0 { "1e999" } else { "-1e999" });
             } else {
-                let mut s = format!("{:?}", f);
-                if !s.contains('.') && !s.contains('e') && !s.contains('E') {
-                    s.push_str(".0");
+                use core::fmt::Write;
+                let start = out.len();
+                let _ = write!(out, "{:?}", f);
+                if !out[start..].contains(['.', 'e', 'E']) {
+                    out.push_str(".0");
                 }
-                out.push_str(&s);
             }
         }
         Value::String(s) => {
             out.push('"');
-            for c in s.chars() {
-                match c {
-                    '"' => out.push_str("\\\""),
-                    '\\' => out.push_str("\\\\"),
-                    '\n' => out.push_str("\\n"),
-                    '\r' => out.push_str("\\r"),
-                    '\t' => out.push_str("\\t"),
-                    other => out.push(other),
+            let bytes = s.as_bytes();
+            let mut start = 0;
+            for (idx, &b) in bytes.iter().enumerate() {
+                let esc = match b {
+                    b'"' => Some("\\\""),
+                    b'\\' => Some("\\\\"),
+                    b'\n' => Some("\\n"),
+                    b'\r' => Some("\\r"),
+                    b'\t' => Some("\\t"),
+                    _ => None,
+                };
+                if let Some(rep) = esc {
+                    if idx > start {
+                        out.push_str(&s[start..idx]);
+                    }
+                    out.push_str(rep);
+                    start = idx + 1;
                 }
+            }
+            if start < bytes.len() {
+                out.push_str(&s[start..]);
             }
             out.push('"');
         }
         Value::Bytes(b) => {
+            const HEX: &[u8; 16] = b"0123456789abcdef";
+            out.reserve(b.len() * 2 + 2);
             out.push('"');
-            for byte in b {
-                out.push_str(&format!("{:02x}", byte));
+            for &byte in b {
+                out.push(HEX[(byte >> 4) as usize] as char);
+                out.push(HEX[(byte & 0x0F) as usize] as char);
             }
             out.push('"');
         }

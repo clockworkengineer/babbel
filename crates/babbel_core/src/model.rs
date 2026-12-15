@@ -315,10 +315,10 @@ impl Value {
         }
         let mut current = self;
         for part in pointer.split('/').skip(1) {
-            let unescaped = if part.contains('~') {
-                part.replace("~1", "/").replace("~0", "~")
+            let unescaped: alloc::borrow::Cow<'_, str> = if part.contains('~') {
+                alloc::borrow::Cow::Owned(part.replace("~1", "/").replace("~0", "~"))
             } else {
-                alloc::string::String::from(part)
+                alloc::borrow::Cow::Borrowed(part)
             };
             if let Ok(idx) = unescaped.parse::<usize>() {
                 if let Some(next) = current.get_index(idx) {
@@ -326,7 +326,7 @@ impl Value {
                     continue;
                 }
             }
-            match current.get(&unescaped) {
+            match current.get(unescaped.as_ref()) {
                 Some(next) => current = next,
                 None => return None,
             }

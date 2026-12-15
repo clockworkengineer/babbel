@@ -8,6 +8,7 @@ ZIP_URL="$3"
 TARGET_RELATIVE_DIR="$4"
 SUITE_DIR_NAME="$5"
 MARKER_FILE="$6"
+BRANCH="${7:-}"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(dirname "$SCRIPT_DIR")"
@@ -26,7 +27,11 @@ mkdir -p "$TARGET_DIR"
 
 if [ -n "$REPO_URL" ] && command -v git &> /dev/null; then
     echo "Cloning $REPO_URL via git..."
-    git clone --depth 1 "$REPO_URL" "$SUITE_DIR"
+    if [ -n "$BRANCH" ]; then
+        git clone --depth 1 --branch "$BRANCH" "$REPO_URL" "$SUITE_DIR"
+    else
+        git clone --depth 1 "$REPO_URL" "$SUITE_DIR"
+    fi
 else
     echo "Downloading archive from $ZIP_URL ..."
     if command -v curl &> /dev/null; then
@@ -42,7 +47,7 @@ else
     unzip -q -o "$ZIP_PATH" -d "$TARGET_DIR"
 
     REPO_BASE="$(basename "$REPO_URL" .git)"
-    for CAND in "$TARGET_DIR/$SUITE_DIR_NAME-master" "$TARGET_DIR/$SUITE_DIR_NAME-main" "$TARGET_DIR/$REPO_BASE-master" "$TARGET_DIR/$REPO_BASE-main"; do
+    for CAND in "$TARGET_DIR/$SUITE_DIR_NAME-master" "$TARGET_DIR/$SUITE_DIR_NAME-main" "$TARGET_DIR/$SUITE_DIR_NAME-$BRANCH" "$TARGET_DIR/$REPO_BASE-master" "$TARGET_DIR/$REPO_BASE-main" "$TARGET_DIR/$REPO_BASE-$BRANCH"; do
         if [ -d "$CAND" ] && [ "$CAND" != "$SUITE_DIR" ]; then
             mv "$CAND" "$SUITE_DIR"
             break

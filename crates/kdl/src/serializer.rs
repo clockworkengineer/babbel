@@ -124,8 +124,9 @@ fn serialize_value(val: &KdlValue, dest: &mut dyn IDestination) {
             write_quoted_string(s, dest);
         }
         KdlValue::Integer(i) => {
-            let s = format!("{}", i);
-            dest.add_bytes(&s);
+            let mut buf = [0u8; 40];
+            let s = format_i128_stack(*i, &mut buf);
+            dest.add_bytes(s);
         }
         KdlValue::Float(f) => {
             let s = format!("{}", f);
@@ -187,33 +188,68 @@ fn is_safe_bare_ident(name: &str) -> bool {
     })
 }
 
+fn format_i128_stack(n: i128, buf: &mut [u8; 40]) -> &str {
+    if n == 0 {
+        return "0";
+    }
+    let neg = n < 0;
+    let mut u = n.unsigned_abs();
+    let mut pos = buf.len();
+    while u > 0 {
+        pos -= 1;
+        buf[pos] = b'0' + (u % 10) as u8;
+        u /= 10;
+    }
+    if neg {
+        pos -= 1;
+        buf[pos] = b'-';
+    }
+    core::str::from_utf8(&buf[pos..]).unwrap_or("0")
+}
+
 fn write_quoted_string(s: &str, dest: &mut dyn IDestination) {
     dest.add_byte(b'"');
-    for ch in s.chars() {
-        match ch {
-            '"' => dest.add_bytes("\\\""),
-            '\\' => dest.add_bytes("\\\\"),
-            '\n' => dest.add_bytes("\\n"),
-            '\r' => dest.add_bytes("\\r"),
-            '\t' => dest.add_bytes("\\t"),
-            '\x08' => dest.add_bytes("\\b"),
-            '\x0C' => dest.add_bytes("\\f"),
-            c if c.is_control() => {
-                let u = format!("\\u{{{:x}}}", c as u32);
-                dest.add_bytes(&u);
+    let mut start = 0;
+    for (idx, ch) in s.char_indices() {
+        let esc = match ch {
+            '"' => Some("\\\""),
+            '\\' => Some("\\\\"),
+            '\n' => Some("\\n"),
+            '\r' => Some("\\r"),
+            '\t' => Some("\\t"),
+            '\x08' => Some("\\b"),
+            '\x0C' => Some("\\f"),
+            _ => None,
+        };
+        if let Some(replacement) = esc {
+            if idx > start {
+                dest.add_bytes(&s[start..idx]);
             }
-            other => {
-                let mut buf = [0u8; 4];
-                let enc = other.encode_utf8(&mut buf);
-                dest.add_bytes(enc);
+            dest.add_bytes(replacement);
+            start = idx + ch.len_utf8();
+        } else if ch.is_control() {
+            if idx > start {
+                dest.add_bytes(&s[start..idx]);
             }
+            let u = format!("\\u{{{:x}}}", ch as u32);
+            dest.add_bytes(&u);
+            start = idx + ch.len_utf8();
         }
+    }
+    if start < s.len() {
+        dest.add_bytes(&s[start..]);
     }
     dest.add_byte(b'"');
 }
 
-fn write_indent(dest: &mut dyn IDestination, spaces: usize) {
-    for _ in 0..spaces {
-        dest.add_byte(b' ');
+const SPACES: &str = "                                ";
+
+fn write_indent(dest: &mut dyn IDestination, mut spaces: usize) {
+    while spaces >= SPACES.len() {
+        dest.add_bytes(SPACES);
+        spaces -= SPACES.len();
+    }
+    if spaces > 0 {
+        dest.add_bytes(&SPACES[..spaces]);
     }
 }
