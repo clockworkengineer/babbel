@@ -5,6 +5,7 @@ edition.workspace = true
 description = "WebAssembly bindings and browser playground for Babbel polyglot serialization, JSONPath querying, diffing, patching, and schema validation"
 license.workspace = true
 authors.workspace = true
+readme = "README.md"
 repository.workspace = true
 homepage.workspace = true
 documentation = "https://docs.rs/babbel-wasm"
