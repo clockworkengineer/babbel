@@ -110,6 +110,15 @@ impl Document {
         if p_idx >= self.nodes.len() || c_idx >= self.nodes.len() {
             return Err(XmlError::NodeError("Invalid Node ID".into()));
         }
+        // Fast path for brand-new unattached leaf nodes (O(1) during parsing, avoids O(C^2) scan)
+        if self.nodes[c_idx].parent.is_none()
+            && self.nodes[c_idx].children.is_empty()
+            && parent_id != child_id
+        {
+            self.nodes[c_idx].parent = Some(parent_id);
+            self.nodes[p_idx].children.push(child_id);
+            return Ok(());
+        }
         self.validate_hierarchy(parent_id, child_id)?;
         if let Some(old_parent) = self.nodes[c_idx].parent {
             if old_parent != parent_id {
@@ -762,8 +771,11 @@ impl Document {
                         babbel_core::Value::String(attr.value.to_string()),
                     ));
                 }
-                let child_elements = self.get_element_children(id);
-                if child_elements.is_empty() {
+                let has_child_elements = node
+                    .children
+                    .iter()
+                    .any(|&cid| self.get_node(cid).is_some_and(|n| n.kind.is_element()));
+                if !has_child_elements {
                     let text = self.get_text_content(id);
                     if !text.is_empty() {
                         if entries.is_empty() {
@@ -773,10 +785,12 @@ impl Document {
                         }
                     }
                 } else {
-                    for child_id in child_elements {
+                    for &child_id in &node.children {
                         if let Some(child_node) = self.get_node(child_id) {
-                            let child_val = self.element_to_value(child_id);
-                            entries.push((child_node.kind.name().into(), child_val));
+                            if child_node.kind.is_element() {
+                                let child_val = self.element_to_value(child_id);
+                                entries.push((child_node.kind.name().into(), child_val));
+                            }
                         }
                     }
                 }

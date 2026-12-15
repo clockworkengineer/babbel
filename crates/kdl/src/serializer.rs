@@ -13,20 +13,187 @@ use crate::error::KdlError;
 
 /// Serialize a universal `Value` into a compact KDL document string.
 pub fn to_string(value: &Value) -> Result<String, KdlError> {
-    let doc = KdlDocument::from_value(value);
-    let mut dest = babbel_core::BufferDestination::new();
-    serialize_document(&doc, &mut dest, false, 2)?;
+    let mut dest = babbel_core::BufferDestination::with_capacity(256);
+    serialize_value_direct(value, &mut dest, false, 2)?;
     dest.into_string()
         .map_err(|_| KdlError::Serialization("Output contains invalid UTF-8".to_string()))
 }
 
 /// Serialize a universal `Value` into a pretty-printed KDL document string with indentation.
 pub fn to_string_pretty(value: &Value, indent: usize) -> Result<String, KdlError> {
-    let doc = KdlDocument::from_value(value);
-    let mut dest = babbel_core::BufferDestination::new();
-    serialize_document(&doc, &mut dest, true, indent)?;
+    let mut dest = babbel_core::BufferDestination::with_capacity(256);
+    serialize_value_direct(value, &mut dest, true, indent)?;
     dest.into_string()
         .map_err(|_| KdlError::Serialization("Output contains invalid UTF-8".to_string()))
+}
+
+/// Serialize a universal `Value` directly to KDL without building an intermediate `KdlDocument`.
+pub fn serialize_value_direct(
+    value: &Value,
+    dest: &mut dyn IDestination,
+    pretty: bool,
+    indent_size: usize,
+) -> Result<(), KdlError> {
+    match value {
+        Value::Object(obj) => {
+            for (key, val) in obj {
+                match val {
+                    Value::Array(arr) => {
+                        for item in arr {
+                            serialize_direct_node(key, item, dest, 0, pretty, indent_size);
+                        }
+                    }
+                    _ => {
+                        serialize_direct_node(key, val, dest, 0, pretty, indent_size);
+                    }
+                }
+            }
+        }
+        Value::Array(arr) => {
+            for item in arr {
+                serialize_direct_node("item", item, dest, 0, pretty, indent_size);
+            }
+        }
+        scalar => {
+            serialize_direct_node("value", scalar, dest, 0, pretty, indent_size);
+        }
+    }
+    Ok(())
+}
+
+fn serialize_direct_scalar(val: &Value, dest: &mut dyn IDestination) {
+    match val {
+        Value::Null => dest.add_bytes("null"),
+        Value::Bool(b) => dest.add_bytes(if *b { "true" } else { "false" }),
+        Value::Integer(i) => {
+            let mut buf = [0u8; 40];
+            dest.add_bytes(format_i128_stack(*i, &mut buf));
+        }
+        Value::Float(f) => {
+            let s = format!("{}", f);
+            if !s.contains('.') && !s.contains('e') && !s.contains('E') {
+                dest.add_bytes(&s);
+                dest.add_bytes(".0");
+            } else {
+                dest.add_bytes(&s);
+            }
+        }
+        Value::String(s) => write_quoted_string(s, dest),
+        Value::Bytes(b) => write_quoted_string(&alloc::string::String::from_utf8_lossy(b), dest),
+        Value::Array(_) | Value::Object(_) => dest.add_bytes("null"),
+    }
+}
+
+fn serialize_direct_node(
+    name: &str,
+    val: &Value,
+    dest: &mut dyn IDestination,
+    current_indent: usize,
+    pretty: bool,
+    indent_size: usize,
+) {
+    if pretty {
+        write_indent(dest, current_indent);
+    }
+    write_identifier(name, dest);
+
+    match val {
+        Value::Object(inner) => {
+            let mut has_children = false;
+            for (k, v) in inner {
+                if k == "@arg" {
+                    dest.add_byte(b' ');
+                    serialize_direct_scalar(v, dest);
+                } else if k == "@args" {
+                    if let Value::Array(args) = v {
+                        for a in args {
+                            dest.add_byte(b' ');
+                            serialize_direct_scalar(a, dest);
+                        }
+                    }
+                } else {
+                    match v {
+                        Value::Array(arr) => {
+                            if !arr.is_empty() {
+                                has_children = true;
+                            }
+                        }
+                        _ => {
+                            has_children = true;
+                        }
+                    }
+                }
+            }
+
+            if has_children {
+                dest.add_bytes(" {");
+                if pretty {
+                    dest.add_byte(b'\n');
+                    for (k, v) in inner {
+                        if k == "@arg" || k == "@args" {
+                            continue;
+                        }
+                        match v {
+                            Value::Array(arr) => {
+                                for item in arr {
+                                    serialize_direct_node(
+                                        k,
+                                        item,
+                                        dest,
+                                        current_indent + indent_size,
+                                        true,
+                                        indent_size,
+                                    );
+                                }
+                            }
+                            _ => {
+                                serialize_direct_node(
+                                    k,
+                                    v,
+                                    dest,
+                                    current_indent + indent_size,
+                                    true,
+                                    indent_size,
+                                );
+                            }
+                        }
+                    }
+                    write_indent(dest, current_indent);
+                    dest.add_byte(b'}');
+                } else {
+                    dest.add_byte(b' ');
+                    for (k, v) in inner {
+                        if k == "@arg" || k == "@args" {
+                            continue;
+                        }
+                        match v {
+                            Value::Array(arr) => {
+                                for item in arr {
+                                    serialize_direct_node(k, item, dest, 0, false, 0);
+                                }
+                            }
+                            _ => {
+                                serialize_direct_node(k, v, dest, 0, false, 0);
+                            }
+                        }
+                    }
+                    dest.add_byte(b'}');
+                }
+            }
+        }
+        Value::Array(arr) => {
+            for item in arr {
+                dest.add_byte(b' ');
+                serialize_direct_scalar(item, dest);
+            }
+        }
+        scalar => {
+            dest.add_byte(b' ');
+            serialize_direct_scalar(scalar, dest);
+        }
+    }
+
+    dest.add_byte(b'\n');
 }
 
 /// Serialize a `KdlDocument` AST into destination.

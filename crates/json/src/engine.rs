@@ -29,8 +29,7 @@ impl FormatEngine for JsonEngine {
     }
 
     fn parse_str(&self, input: &str) -> Result<Value, BabbelError> {
-        let mut src = babbel_core::io::sources::SliceSource::new(input);
-        self.parse(&mut src)
+        crate::parser::value_fast::parse_str_to_value(input)
     }
 
     fn serialize(

@@ -51,8 +51,12 @@ impl<'a> RonParser<'a> {
     }
 
     pub(crate) fn current_line_col(&self) -> (usize, usize) {
-        let byte_pos = if self.cursor < self.chars.len() {
-            self.chars[self.cursor].0
+        self.line_col_at(self.cursor)
+    }
+
+    pub(crate) fn line_col_at(&self, cursor_idx: usize) -> (usize, usize) {
+        let byte_pos = if cursor_idx < self.chars.len() {
+            self.chars[cursor_idx].0
         } else {
             self.input.len()
         };

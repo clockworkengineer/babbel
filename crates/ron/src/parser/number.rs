@@ -10,7 +10,7 @@ use babbel_core::Value;
 
 impl<'a> RonParser<'a> {
     pub(crate) fn parse_number(&mut self) -> Result<Value, RonError> {
-        let (line, col) = self.current_line_col();
+        let start_cursor = self.cursor;
         let mut token = String::new();
 
         if let Some(c) = self.peek() {
@@ -50,6 +50,7 @@ impl<'a> RonParser<'a> {
                             }
                         }
                         if digits.is_empty() {
+                            let (line, col) = self.line_col_at(start_cursor);
                             return Err(RonError::InvalidNumber {
                                 literal: format!("{}0x", token),
                                 line,
@@ -57,6 +58,7 @@ impl<'a> RonParser<'a> {
                             });
                         }
                         let raw = i128::from_str_radix(&digits, 16).map_err(|_| {
+                            let (line, col) = self.line_col_at(start_cursor);
                             RonError::InvalidNumber {
                                 literal: format!("{}0x{}", token, digits),
                                 line,
@@ -80,6 +82,7 @@ impl<'a> RonParser<'a> {
                             }
                         }
                         if digits.is_empty() {
+                            let (line, col) = self.line_col_at(start_cursor);
                             return Err(RonError::InvalidNumber {
                                 literal: format!("{}0b", token),
                                 line,
@@ -87,6 +90,7 @@ impl<'a> RonParser<'a> {
                             });
                         }
                         let raw = i128::from_str_radix(&digits, 2).map_err(|_| {
+                            let (line, col) = self.line_col_at(start_cursor);
                             RonError::InvalidNumber {
                                 literal: format!("{}0b{}", token, digits),
                                 line,
@@ -110,6 +114,7 @@ impl<'a> RonParser<'a> {
                             }
                         }
                         if digits.is_empty() {
+                            let (line, col) = self.line_col_at(start_cursor);
                             return Err(RonError::InvalidNumber {
                                 literal: format!("{}0o", token),
                                 line,
@@ -117,6 +122,7 @@ impl<'a> RonParser<'a> {
                             });
                         }
                         let raw = i128::from_str_radix(&digits, 8).map_err(|_| {
+                            let (line, col) = self.line_col_at(start_cursor);
                             RonError::InvalidNumber {
                                 literal: format!("{}0o{}", token, digits),
                                 line,
@@ -172,10 +178,13 @@ impl<'a> RonParser<'a> {
         let clean = token.strip_prefix('+').unwrap_or(&token);
 
         if has_dot || has_exp {
-            let f = clean.parse::<f64>().map_err(|_| RonError::InvalidNumber {
-                literal: token.clone(),
-                line,
-                col,
+            let f = clean.parse::<f64>().map_err(|_| {
+                let (line, col) = self.line_col_at(start_cursor);
+                RonError::InvalidNumber {
+                    literal: token.clone(),
+                    line,
+                    col,
+                }
             })?;
             Ok(Value::Float(f))
         } else if let Ok(i) = clean.parse::<i128>() {
@@ -183,6 +192,7 @@ impl<'a> RonParser<'a> {
         } else if let Ok(f) = clean.parse::<f64>() {
             Ok(Value::Float(f))
         } else {
+            let (line, col) = self.line_col_at(start_cursor);
             Err(RonError::InvalidNumber {
                 literal: token,
                 line,

@@ -12,6 +12,10 @@ pub mod config;
 /// Handles JSON parsing and error reporting functionality
 pub mod default;
 
+/// Direct zero-copy-slice JSON -> `babbel_core::Value` fast parser
+#[cfg(feature = "alloc")]
+pub mod value_fast;
+
 /// Parser statistics and profiling
 #[cfg(feature = "alloc")]
 pub mod stats;

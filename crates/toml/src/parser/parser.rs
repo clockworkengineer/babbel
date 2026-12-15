@@ -121,7 +121,7 @@ impl Parser {
             self.skip_newlines();
         }
 
-        Ok(self.root.clone())
+        Ok(core::mem::replace(&mut self.root, Node::new_table()))
     }
 
     fn parse_table_header(&mut self) -> Result<(), TomlError> {

@@ -20,9 +20,13 @@ path = "src/main.rs"
 [lints]
 workspace = true
 
+[features]
+default = ["completions"]
+completions = ["dep:clap_complete"]
+
 [dependencies]
-babbel = { path = "../babbel", version = "0.3.0", default-features = false, features = ["std", "convert"] }
+babbel = { path = "../babbel", version = "0.3.0", default-features = false, features = ["std", "all-formats"] }
 babbel_core = { path = "../babbel_core", version = "0.3.0", default-features = false, features = ["std"] }
 clap = { version = "4.5", default-features = false, features = ["std", "derive", "help", "usage"] }
-clap_complete = "4.5"
+clap_complete = { version = "4.5", optional = true }
 

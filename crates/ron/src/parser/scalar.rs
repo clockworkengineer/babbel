@@ -14,7 +14,7 @@ use babbel_core::Value;
 impl<'a> RonParser<'a> {
     pub(crate) fn scan_bare_atom(&mut self) -> Result<String, RonError> {
         let mut atom = String::new();
-        let (line, col) = self.current_line_col();
+        let start_cursor = self.cursor;
 
         while let Some(ch) = self.peek() {
             if ch == '\\' {
@@ -64,6 +64,7 @@ impl<'a> RonParser<'a> {
             } else if ch.is_whitespace() || is_structural_delimiter(ch) {
                 break;
             } else if (ch as u32) < 0x20 {
+                let (line, col) = self.line_col_at(start_cursor);
                 return Err(RonError::UnexpectedChar { ch, line, col });
             } else {
                 atom.push(self.next_char().unwrap());
@@ -71,6 +72,7 @@ impl<'a> RonParser<'a> {
         }
 
         if atom.is_empty() {
+            let (line, col) = self.line_col_at(start_cursor);
             Err(RonError::Expected {
                 expected: "bare token",
                 found: String::new(),
@@ -83,7 +85,7 @@ impl<'a> RonParser<'a> {
     }
 
     pub(crate) fn parse_bare_value(&mut self) -> Result<Value, RonError> {
-        let (line, col) = self.current_line_col();
+        let start_cursor = self.cursor;
         let atom = self.scan_bare_atom()?;
 
         // Check if followed by '(' -> Rust struct or Some(...)
@@ -115,16 +117,17 @@ impl<'a> RonParser<'a> {
 
         // Exact unescaped keywords
         if !atom.contains('\\') {
-            match atom.as_str() {
-                "true" => return Ok(Value::Bool(true)),
-                "false" => return Ok(Value::Bool(false)),
-                "null" | "None" => return Ok(Value::Null),
-                "inf" => return Ok(Value::Float(f64::INFINITY)),
-                "NaN" => return Ok(Value::Float(f64::NAN)),
-                _ => {}
-            }
+            return match atom.as_str() {
+                "true" => Ok(Value::Bool(true)),
+                "false" => Ok(Value::Bool(false)),
+                "null" | "None" => Ok(Value::Null),
+                "inf" => Ok(Value::Float(f64::INFINITY)),
+                "NaN" => Ok(Value::Float(f64::NAN)),
+                _ => Ok(Value::String(atom)),
+            };
         }
 
+        let (line, col) = self.line_col_at(start_cursor);
         let decoded = decode_escapes(&atom, line, col)?;
         Ok(Value::String(decoded))
     }

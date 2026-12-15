@@ -293,9 +293,15 @@ impl<'a> Lexer<'a> {
             // collection, validate that the upcoming horizontal whitespace does
             // not contain any tabs before the next non-whitespace character.
             if !self.in_flow {
-                if let Some(prev_tok) = self.current_token.clone() {
-                    match prev_tok {
-                        Token::Dash => {
+                let prev_indicator = match self.current_token.as_ref() {
+                    Some(Token::Dash) => Some(0u8),
+                    Some(Token::QuestionMark) => Some(1u8),
+                    Some(Token::Colon) => Some(2u8),
+                    _ => None,
+                };
+                if let Some(ind) = prev_indicator {
+                    match ind {
+                        0 => {
                             // After a sequence '-' at line start, tabs are only forbidden
                             // when they serve as indentation before a nested indicator (e.g., '-\t-').
                             let state = self.source.save_state();
@@ -340,7 +346,7 @@ impl<'a> Lexer<'a> {
                                 ));
                             }
                         }
-                        Token::QuestionMark => {
+                        1 => {
                             // After explicit key '?', tabs in separating whitespace are not allowed.
                             let state = self.source.save_state();
                             let mut saw_tab = false;
@@ -361,7 +367,7 @@ impl<'a> Lexer<'a> {
                                 ));
                             }
                         }
-                        Token::Colon => {
+                        2 => {
                             // Only forbid tabs after ':' when ':' started this line's content
                             if self.last_token_started_line {
                                 let state = self.source.save_state();

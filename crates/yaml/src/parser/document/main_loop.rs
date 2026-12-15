@@ -30,25 +30,24 @@ fn is_document_marker(
     Ok(res)
 }
 
-/// Normalizes document nodes, handling mapping/array edge cases.
-fn normalize_document_nodes(document_nodes: &[Node]) -> Vec<Node> {
-    let mut normalized_nodes: Vec<Node> = Vec::new();
-    let mut i = 0usize;
-    while i < document_nodes.len() {
-        if i + 1 < document_nodes.len() {
-            if let Node::Mapping(pairs) = &document_nodes[i] {
-                if pairs.len() == 1 && matches!(pairs[0].1, Node::None) {
-                    if let Node::Array(arr) = &document_nodes[i + 1] {
-                        let key = pairs[0].0.clone();
-                        normalized_nodes.push(Node::Mapping(vec![(key, Node::Array(arr.clone()))]));
-                        i += 2;
-                        continue;
-                    }
-                }
+/// Normalizes document nodes by value, handling mapping/array edge cases without cloning.
+fn normalize_document_nodes(document_nodes: Vec<Node>) -> Vec<Node> {
+    let mut normalized_nodes: Vec<Node> = Vec::with_capacity(document_nodes.len());
+    let mut iter = document_nodes.into_iter().peekable();
+    while let Some(node) = iter.next() {
+        let can_merge = matches!(
+            (&node, iter.peek()),
+            (Node::Mapping(pairs), Some(Node::Array(_)))
+                if pairs.len() == 1 && matches!(pairs[0].1, Node::None)
+        );
+        if can_merge {
+            if let (Node::Mapping(mut pairs), Some(Node::Array(arr))) = (node, iter.next()) {
+                pairs[0].1 = Node::Array(arr);
+                normalized_nodes.push(Node::Mapping(pairs));
             }
+        } else {
+            normalized_nodes.push(node);
         }
-        normalized_nodes.push(document_nodes[i].clone());
-        i += 1;
     }
     normalized_nodes
 }
@@ -309,7 +308,7 @@ pub fn parse_document(
     // TD5N structural validation handled in stream parse when consolidating
     // top-level nodes; avoid document-level checks that can falsely flag
     // valid explicit-key constructs like LX3P.
-    let normalized_nodes = normalize_document_nodes(&document_nodes);
+    let normalized_nodes = normalize_document_nodes(document_nodes);
     let doc_node = Document(normalized_nodes);
     #[cfg(feature = "debug-trace")]
     {

@@ -60,41 +60,9 @@ pub fn parse(source: &mut dyn ISource) -> ParseResult<Node> {
     let mut any_content: bool = false;
     // Internal document counter for debug/tracing
     let mut _doc_count: usize = 0;
-
-    // Pre-scan the stream once for the presence of any explicit
-    // document end marker ('...'). This is a coarse but effective
-    // signal for distinguishing streams like RHX7 (no '...') from
-    // multi-document streams that legitimately place directives
-    // after an explicit end marker (e.g., W4TN, 5TYM).
-    let has_doc_end_marker: bool = {
-        let st = source.save_state();
-        // Reset to the beginning of the stream for the scan.
-        source.reset();
-        let mut found = false;
-        let directives_scan = crate::parser::directives::DirectiveContext::new();
-        if let Ok(mut ts) =
-            crate::parser::token_stream::TokenStream::new(source, &directives_scan, false)
-        {
-            use crate::parser::lexer::Token;
-            loop {
-                match ts.next() {
-                    Ok(Some(t)) => {
-                        if matches!(t, Token::DocumentEnd) {
-                            found = true;
-                            break;
-                        }
-                        if matches!(t, Token::Eof) {
-                            break;
-                        }
-                    }
-                    Ok(None) => break,
-                    Err(_) => break,
-                }
-            }
-        }
-        source.restore_state(st);
-        found
-    };
+    // Lazily computed only if a mid-stream directive (%YAML/%TAG) is encountered after doc 1
+    let mut has_doc_end_marker_cache: Option<bool> = None;
+    let mut saw_doc_marker: bool = false;
 
     // Main document loop
     loop {
@@ -126,10 +94,41 @@ pub fn parse(source: &mut dyn ISource) -> ParseResult<Node> {
                 }
             }
             source.restore_state(st);
-            if directive_ahead && !has_doc_end_marker {
-                return Err(to_yaml_error(
-                    DirectiveErrors::directives_not_allowed_midstream_msg(),
-                ));
+            if directive_ahead {
+                let has_doc_end_marker = *has_doc_end_marker_cache.get_or_insert_with(|| {
+                    let st_scan = source.save_state();
+                    source.reset();
+                    let mut found = false;
+                    let directives_scan = crate::parser::directives::DirectiveContext::new();
+                    if let Ok(mut ts) = crate::parser::token_stream::TokenStream::new(
+                        source,
+                        &directives_scan,
+                        false,
+                    ) {
+                        use crate::parser::lexer::Token;
+                        loop {
+                            match ts.next() {
+                                Ok(Some(t)) => {
+                                    if matches!(t, Token::DocumentEnd) {
+                                        found = true;
+                                        break;
+                                    }
+                                    if matches!(t, Token::Eof) {
+                                        break;
+                                    }
+                                }
+                                Ok(None) | Err(_) => break,
+                            }
+                        }
+                    }
+                    source.restore_state(st_scan);
+                    found
+                });
+                if !has_doc_end_marker {
+                    return Err(to_yaml_error(
+                        DirectiveErrors::directives_not_allowed_midstream_msg(),
+                    ));
+                }
             }
         }
 
@@ -148,6 +147,9 @@ pub fn parse(source: &mut dyn ISource) -> ParseResult<Node> {
             source.restore_state(st);
             res
         };
+        if has_document_start {
+            saw_doc_marker = true;
+        }
         // Additional early guard for QLJ7: if a tag with an explicit handle
         // appears on the same line as '---' and the current document's directives
         // do not declare that handle, reject before parsing the document.
@@ -584,56 +586,69 @@ pub fn parse(source: &mut dyn ISource) -> ParseResult<Node> {
     #[cfg(feature = "debug-trace")]
     log::debug!("parse: end stream with {} document(s)", docs.len());
     // Special-case: if the stream ends with '...\n---\n', count a trailing empty document.
-    // This satisfies tests expecting two documents for patterns like:
-    // <content>\n...\n---\n
-    {
-        // Scan the entire token stream (from start) to check final significant markers.
-        // This is a best-effort post-pass used only to detect a trailing empty
-        // document pattern like "...\n---\n". It should never turn a previously
-        // successful parse into an error. If tokenization fails here (for
-        // example, due to strict indentation validation on content that was
-        // already parsed successfully via the character-level parser), we
-        // simply skip this heuristic and return the parsed documents as-is.
+    // Only scan when docs.len() == 1 and a document marker or '...' could be present.
+    if docs.len() == 1 && (saw_doc_marker || source.current().is_some()) {
+        // Quick check: scan only if the buffer actually contains "..." and "---"
         let st = source.save_state();
         source.reset();
-        let directives_scan = crate::parser::directives::DirectiveContext::new();
-        if let Ok(mut ts) =
-            crate::parser::token_stream::TokenStream::new(source, &directives_scan, false)
-        {
-            let mut last_sig: Option<crate::parser::lexer::Token> = None;
-            let mut prev_sig: Option<crate::parser::lexer::Token> = None;
-            loop {
-                match ts.next() {
-                    Ok(Some(t)) => {
-                        if matches!(t, crate::parser::lexer::Token::Eof) {
-                            break;
-                        }
-                        if !matches!(
-                            t,
-                            crate::parser::lexer::Token::Newline
-                                | crate::parser::lexer::Token::Indent(_)
-                                | crate::parser::lexer::Token::Comment(_)
-                        ) {
-                            prev_sig = last_sig.take();
-                            last_sig = Some(t.clone());
-                        }
-                    }
-                    Ok(None) => break,
-                    Err(_) => {
-                        // If tokenization fails during this heuristic scan,
-                        // abort the scan but keep the successfully parsed
-                        // documents unchanged.
-                        break;
+        let mut saw_dots = false;
+        let mut saw_dashes = false;
+        while let Some(c) = source.current() {
+            if c == '.' {
+                source.next();
+                if source.current() == Some('.') {
+                    source.next();
+                    if source.current() == Some('.') {
+                        saw_dots = true;
                     }
                 }
+            } else if c == '-' {
+                source.next();
+                if source.current() == Some('-') {
+                    source.next();
+                    if source.current() == Some('-') {
+                        saw_dashes = true;
+                    }
+                }
+            } else {
+                source.next();
             }
-            // Only add a trailing empty document when we specifically see
-            // '...' followed by '---'.
-            if docs.len() == 1
-                && matches!(last_sig, Some(crate::parser::lexer::Token::DocumentStart))
-                && matches!(prev_sig, Some(crate::parser::lexer::Token::DocumentEnd))
+            if saw_dots && saw_dashes {
+                break;
+            }
+        }
+        if saw_dots && saw_dashes {
+            source.reset();
+            let directives_scan = crate::parser::directives::DirectiveContext::new();
+            if let Ok(mut ts) =
+                crate::parser::token_stream::TokenStream::new(source, &directives_scan, false)
             {
-                docs.push(Document(Vec::new()));
+                let mut last_sig: Option<crate::parser::lexer::Token> = None;
+                let mut prev_sig: Option<crate::parser::lexer::Token> = None;
+                loop {
+                    match ts.next() {
+                        Ok(Some(t)) => {
+                            if matches!(t, crate::parser::lexer::Token::Eof) {
+                                break;
+                            }
+                            if !matches!(
+                                t,
+                                crate::parser::lexer::Token::Newline
+                                    | crate::parser::lexer::Token::Indent(_)
+                                    | crate::parser::lexer::Token::Comment(_)
+                            ) {
+                                prev_sig = last_sig.take();
+                                last_sig = Some(t);
+                            }
+                        }
+                        Ok(None) | Err(_) => break,
+                    }
+                }
+                if matches!(last_sig, Some(crate::parser::lexer::Token::DocumentStart))
+                    && matches!(prev_sig, Some(crate::parser::lexer::Token::DocumentEnd))
+                {
+                    docs.push(Document(Vec::new()));
+                }
             }
         }
         source.restore_state(st);

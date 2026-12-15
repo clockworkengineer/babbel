@@ -101,6 +101,8 @@ impl<'a> Lexer<'a> {
             }
         }
 
-        Ok(Token::Plain(content.trim_end().to_string()))
+        let trimmed_len = content.trim_end().len();
+        content.truncate(trimmed_len);
+        Ok(Token::Plain(content))
     }
 }

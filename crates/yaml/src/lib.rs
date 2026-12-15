@@ -345,10 +345,10 @@ pub use validation::validators::{
 };
 
 /// Custom serializer support
-#[cfg(feature = "alloc")]
+#[cfg(all(feature = "alloc", feature = "stringify"))]
 pub use stringify::serializer::{Serializer, SerializerRegistry, TaggedSerializer, TypeSerializer};
 /// Streaming serialization
-#[cfg(feature = "alloc")]
+#[cfg(all(feature = "alloc", feature = "stringify"))]
 pub use stringify::streaming::StreamingSerializer;
 
 // Testing API

@@ -17,10 +17,41 @@ categories.workspace = true
 workspace = true
 
 [features]
-default = ["std", "json", "yaml", "xml", "bencode", "toml", "msgpack", "cbor", "bson", "ron", "kdl", "parquet", "hcl", "avro", "convert", "serde"]
-std = ["alloc", "babbel_core/std", "babbel_core/file-io"]
-alloc = ["babbel_core/alloc"]
-json = ["dep:babbel_json", "babbel_json/format-yaml", "babbel_json/format-xml", "babbel_json/format-bencode"]
+default = ["std", "all-formats", "full-formats", "convert", "serde"]
+std = [
+    "alloc",
+    "babbel_core/std",
+    "babbel_core/file-io",
+    "babbel_json?/std",
+    "babbel_yaml?/std",
+    "babbel_xml?/std",
+    "babbel_bencode?/std",
+    "babbel_toml?/std",
+    "babbel_msgpack?/std",
+    "babbel_cbor?/std",
+    "babbel_bson?/std",
+    "babbel_ron?/std",
+    "babbel_kdl?/std",
+    "babbel_parquet?/std",
+    "babbel_hcl?/std",
+    "babbel_avro?/std",
+]
+alloc = [
+    "babbel_core/alloc",
+    "babbel_json?/alloc",
+    "babbel_yaml?/alloc",
+    "babbel_xml?/alloc",
+    "babbel_toml?/alloc",
+    "babbel_msgpack?/alloc",
+    "babbel_cbor?/alloc",
+    "babbel_bson?/alloc",
+    "babbel_ron?/alloc",
+    "babbel_kdl?/alloc",
+    "babbel_parquet?/alloc",
+    "babbel_hcl?/alloc",
+    "babbel_avro?/alloc",
+]
+json = ["dep:babbel_json"]
 yaml = ["dep:babbel_yaml"]
 xml = ["dep:babbel_xml"]
 bencode = ["dep:babbel_bencode"]
@@ -33,24 +64,49 @@ kdl = ["dep:babbel_kdl"]
 parquet = ["dep:babbel_parquet"]
 hcl = ["dep:babbel_hcl"]
 avro = ["dep:babbel_avro"]
-convert = ["json", "yaml", "xml", "bencode", "toml", "msgpack", "cbor", "bson", "ron", "kdl", "parquet", "hcl", "avro"]
+all-formats = ["json", "yaml", "xml", "bencode", "toml", "msgpack", "cbor", "bson", "ron", "kdl", "parquet", "hcl", "avro"]
+full-formats = [
+    "babbel_json?/file-io",
+    "babbel_json?/format-bencode",
+    "babbel_json?/format-yaml",
+    "babbel_json?/format-xml",
+    "babbel_json?/format-toml",
+    "babbel_json?/json-pointer",
+    "babbel_yaml?/stringify",
+    "babbel_yaml?/format-converters",
+    "babbel_yaml?/file-io",
+    "babbel_yaml?/validation",
+    "babbel_yaml?/embedded",
+    "babbel_xml?/dtd",
+    "babbel_xml?/xsd",
+    "babbel_xml?/xpath",
+    "babbel_xml?/stringify",
+    "babbel_xml?/format-converters",
+    "babbel_bencode?/json",
+    "babbel_bencode?/toml",
+    "babbel_bencode?/xml",
+    "babbel_bencode?/yaml",
+    "babbel_toml?/file-io",
+    "babbel_toml?/format-converters",
+]
+convert = ["all-formats"]
 serde = ["dep:serde", "babbel_core/serde"]
 
 [dependencies]
 babbel_core = { path = "../babbel_core", version = "0.3.0", default-features = false }
-babbel_json = { path = "../json", version = "0.3.0", optional = true }
-babbel_yaml = { path = "../yaml", version = "0.3.0", optional = true }
-babbel_xml = { path = "../xml", version = "0.3.0", optional = true }
-babbel_bencode = { path = "../bencode", version = "0.3.0", optional = true }
-babbel_toml = { path = "../toml", version = "0.3.0", optional = true }
-babbel_msgpack = { path = "../msgpack", version = "0.3.0", optional = true }
-babbel_cbor = { path = "../cbor", version = "0.3.0", optional = true }
-babbel_bson = { path = "../bson", version = "0.3.0", optional = true }
-babbel_ron = { path = "../ron", version = "0.3.0", optional = true }
-babbel_kdl = { path = "../kdl", version = "0.3.0", optional = true }
-babbel_parquet = { path = "../parquet", version = "0.3.0", optional = true }
-babbel_hcl = { path = "../hcl", version = "0.3.0", optional = true }
-babbel_avro = { path = "../avro", version = "0.3.0", optional = true }
+babbel_json = { path = "../json", version = "0.3.0", default-features = false, optional = true }
+babbel_yaml = { path = "../yaml", version = "0.3.0", default-features = false, optional = true }
+babbel_xml = { path = "../xml", version = "0.3.0", default-features = false, optional = true }
+babbel_bencode = { path = "../bencode", version = "0.3.0", default-features = false, optional = true }
+babbel_toml = { path = "../toml", version = "0.3.0", default-features = false, optional = true }
+babbel_msgpack = { path = "../msgpack", version = "0.3.0", default-features = false, optional = true }
+babbel_cbor = { path = "../cbor", version = "0.3.0", default-features = false, optional = true }
+babbel_bson = { path = "../bson", version = "0.3.0", default-features = false, optional = true }
+babbel_ron = { path = "../ron", version = "0.3.0", default-features = false, optional = true }
+babbel_kdl = { path = "../kdl", version = "0.3.0", default-features = false, optional = true }
+babbel_parquet = { path = "../parquet", version = "0.3.0", default-features = false, optional = true }
+babbel_hcl = { path = "../hcl", version = "0.3.0", default-features = false, optional = true }
+babbel_avro = { path = "../avro", version = "0.3.0", default-features = false, optional = true }
 serde = { version = "1.0", default-features = false, features = ["alloc"], optional = true }
 
 [dev-dependencies]

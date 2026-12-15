@@ -30,7 +30,20 @@ impl From<&Node> for Value {
 
 impl From<Node> for Value {
     fn from(node: Node) -> Self {
-        Value::from(&node)
+        match node {
+            Node::String(s) => Value::String(s),
+            Node::Integer(i) => Value::Integer(i as i128),
+            Node::Float(f) => Value::Float(f),
+            Node::Boolean(b) => Value::Bool(b),
+            Node::Datetime(dt) => Value::String(dt.raw),
+            Node::Array(arr) => Value::Array(arr.into_iter().map(Value::from).collect()),
+            Node::Table(entries) => Value::Object(
+                entries
+                    .into_iter()
+                    .map(|(k, v)| (k, Value::from(v)))
+                    .collect(),
+            ),
+        }
     }
 }
 

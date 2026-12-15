@@ -171,8 +171,9 @@ pub fn parse_csv(input: &str, options: &CsvOptions) -> Result<Value, BabbelError
             }
 
             let mut obj_fields = Vec::with_capacity(headers.len());
-            for (idx, header) in headers.iter().enumerate() {
-                let cell_val = if let Some(field) = raw_row.get(idx) {
+            let mut raw_iter = raw_row.into_iter();
+            for header in &headers {
+                let cell_val = if let Some(field) = raw_iter.next() {
                     convert_field(field, options)
                 } else {
                     Value::Null
@@ -192,7 +193,7 @@ pub fn parse_csv(input: &str, options: &CsvOptions) -> Result<Value, BabbelError
             }
             let row_values = raw_row
                 .into_iter()
-                .map(|f| convert_field(&f, options))
+                .map(|f| convert_field(f, options))
                 .collect();
             rows.push(Value::Array(row_values));
         }
@@ -340,19 +341,23 @@ fn parse_raw_records(input: &str, options: &CsvOptions) -> Result<Vec<Vec<RawFie
     Ok(rows)
 }
 
-fn convert_field(field: &RawField, options: &CsvOptions) -> Value {
+fn convert_field(field: RawField, options: &CsvOptions) -> Value {
     if field.was_quoted {
-        return Value::String(field.content.clone());
+        return Value::String(field.content);
     }
 
     let text = if options.trim {
         field.content.trim()
     } else {
-        &field.content
+        field.content.as_str()
     };
 
     if !options.infer_types {
-        return Value::String(text.to_string());
+        return if text.len() == field.content.len() {
+            Value::String(field.content)
+        } else {
+            Value::String(text.to_string())
+        };
     }
 
     if text.is_empty() || text.eq_ignore_ascii_case("null") || text == "~" {
@@ -366,18 +371,25 @@ fn convert_field(field: &RawField, options: &CsvOptions) -> Value {
         return Value::Bool(false);
     }
 
-    if let Ok(i) = text.parse::<i128>() {
-        return Value::Integer(i);
+    let first = text.as_bytes()[0];
+    if first.is_ascii_digit() || first == b'-' || first == b'+' {
+        if let Ok(i) = text.parse::<i128>() {
+            return Value::Integer(i);
+        }
+
+        if (text.contains('.') || text.contains('e') || text.contains('E'))
+            && let Ok(f) = text.parse::<f64>()
+            && f.is_finite()
+        {
+            return Value::Float(f);
+        }
     }
 
-    if (text.contains('.') || text.contains('e') || text.contains('E'))
-        && let Ok(f) = text.parse::<f64>()
-        && f.is_finite()
-    {
-        return Value::Float(f);
+    if text.len() == field.content.len() {
+        Value::String(field.content)
+    } else {
+        Value::String(text.to_string())
     }
-
-    Value::String(text.to_string())
 }
 
 /// Serializes a [`Value`] to delimited text (CSV / TSV) string.
@@ -429,10 +441,14 @@ pub fn emit_csv_to(
                             if i > 0 {
                                 destination.add_byte(options.delimiter as u8);
                             }
-                            let cell = fields.iter().find(|(k, _)| k == header).map(|(_, v)| v);
-                            match cell {
-                                Some(v) => emit_cell_value(v, options, destination),
-                                None => {}
+                            let cell = fields
+                                .get(i)
+                                .and_then(|(k, v)| if k == header { Some(v) } else { None })
+                                .or_else(|| {
+                                    fields.iter().find(|(k, _)| k == header).map(|(_, v)| v)
+                                });
+                            if let Some(v) = cell {
+                                emit_cell_value(v, options, destination);
                             }
                         }
                         destination.add_bytes(options.line_terminator);
@@ -483,8 +499,14 @@ fn emit_cell_value(val: &Value, options: &CsvOptions, destination: &mut dyn IDes
     match val {
         Value::Null => {}
         Value::Bool(b) => destination.add_bytes(if *b { "true" } else { "false" }),
-        Value::Integer(i) => destination.add_bytes(&format!("{}", i)),
-        Value::Float(f) => destination.add_bytes(&format!("{}", f)),
+        Value::Integer(i) => {
+            let mut buf = itoa::Buffer::new();
+            destination.add_bytes(buf.format(*i));
+        }
+        Value::Float(f) => {
+            let mut buf = dtoa::Buffer::new();
+            destination.add_bytes(buf.format(*f));
+        }
         Value::String(s) => emit_field(s, options, destination),
         Value::Bytes(_) => emit_field("<bytes>", options, destination),
         Value::Array(_) | Value::Object(_) => emit_field("<complex>", options, destination),
@@ -492,31 +514,37 @@ fn emit_cell_value(val: &Value, options: &CsvOptions, destination: &mut dyn IDes
 }
 
 fn emit_field(s: &str, options: &CsvOptions, destination: &mut dyn IDestination) {
-    let quote_needed = s.contains(options.delimiter)
-        || s.contains(options.quote)
-        || s.contains('\n')
-        || s.contains('\r')
-        || s.starts_with(' ')
-        || s.ends_with(' ');
+    let bytes = s.as_bytes();
+    let delim = options.delimiter as u8;
+    let quote = options.quote as u8;
+    let quote_needed = bytes.first() == Some(&b' ')
+        || bytes.last() == Some(&b' ')
+        || bytes
+            .iter()
+            .any(|&b| b == delim || b == quote || b == b'\n' || b == b'\r');
 
     if quote_needed {
-        destination.add_byte(options.quote as u8);
-        for c in s.chars() {
-            if c == options.quote {
+        destination.add_byte(quote);
+        let mut start = 0;
+        for (idx, &b) in bytes.iter().enumerate() {
+            if b == quote {
+                if idx > start {
+                    destination.add_bytes(&s[start..idx]);
+                }
                 if let Some(esc) = options.escape {
                     destination.add_byte(esc as u8);
-                    destination.add_byte(c as u8);
+                    destination.add_byte(quote);
                 } else {
-                    // Double quote
-                    destination.add_byte(options.quote as u8);
-                    destination.add_byte(options.quote as u8);
+                    destination.add_byte(quote);
+                    destination.add_byte(quote);
                 }
-            } else {
-                let mut buf = [0u8; 4];
-                destination.add_bytes(c.encode_utf8(&mut buf));
+                start = idx + 1;
             }
         }
-        destination.add_byte(options.quote as u8);
+        if start < bytes.len() {
+            destination.add_bytes(&s[start..]);
+        }
+        destination.add_byte(quote);
     } else {
         destination.add_bytes(s);
     }

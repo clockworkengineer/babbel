@@ -600,8 +600,12 @@ impl<'a> Lexer<'a> {
             });
         }
 
-        // 3. Datetime check
-        if let Some(dt) = TomlDatetime::parse(&text) {
+        // 3. Datetime check (guard on digit start and '-' or ':' separator; TOML 1.1 allows HH:MM = 5 chars)
+        if is_numeric_or_sign
+            && text.len() >= 5
+            && (text.as_bytes().contains(&b'-') || text.as_bytes().contains(&b':'))
+            && let Some(dt) = TomlDatetime::parse(&text)
+        {
             return Ok(SpannedToken {
                 token: Token::Datetime(dt),
                 line: start_line,
@@ -658,7 +662,13 @@ impl<'a> Lexer<'a> {
         if is_numeric_or_sign {
             match validate_toml_number_syntax(&text) {
                 Ok(()) => {
-                    let clean = text.replace('_', "");
+                    let clean_owned;
+                    let clean: &str = if text.as_bytes().contains(&b'_') {
+                        clean_owned = text.replace('_', "");
+                        &clean_owned
+                    } else {
+                        &text
+                    };
                     if let Ok(i) = clean.parse::<i64>() {
                         return Ok(SpannedToken {
                             token: Token::Integer(i),

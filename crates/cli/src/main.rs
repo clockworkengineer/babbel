@@ -8,7 +8,10 @@ use std::io::{self, Read, Write};
 use std::path::Path;
 use std::process;
 
-use clap::{Args, CommandFactory, Parser, Subcommand, ValueEnum};
+#[cfg(feature = "completions")]
+use clap::CommandFactory;
+use clap::{Args, Parser, Subcommand, ValueEnum};
+#[cfg(feature = "completions")]
 use clap_complete::{Shell, generate};
 
 use babbel::core::io::Buffer;
@@ -63,6 +66,7 @@ enum Commands {
     Schema(SchemaArgs),
 
     /// Generate shell autocompletions (bash, zsh, fish, powershell, elvish)
+    #[cfg(feature = "completions")]
     Completions(CompletionsArgs),
 }
 
@@ -209,6 +213,7 @@ struct InspectArgs {
     input: String,
 }
 
+#[cfg(feature = "completions")]
 #[derive(Args, Debug)]
 struct CompletionsArgs {
     /// Target shell to generate completions for
@@ -327,6 +332,7 @@ fn run(cli: Cli) -> Result<(), CliError> {
         Commands::Validate(args) => cmd_validate(args),
         Commands::Fmt(args) => cmd_fmt(args),
         Commands::Inspect(args) => cmd_inspect(args),
+        #[cfg(feature = "completions")]
         Commands::Completions(args) => cmd_completions(args),
         Commands::Set(args) => cmd_set(args),
         Commands::Merge(args) => cmd_merge(args),
@@ -875,6 +881,7 @@ fn cmd_inspect(args: InspectArgs) -> Result<(), CliError> {
     Ok(())
 }
 
+#[cfg(feature = "completions")]
 fn cmd_completions(args: CompletionsArgs) -> Result<(), CliError> {
     let mut cmd = Cli::command();
     let bin_name = cmd.get_name().to_string();

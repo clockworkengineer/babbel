@@ -2,8 +2,7 @@
 
 use babbel_core::{BabbelError, FormatEngine, FormatOptions, Value, io::IDestination};
 
-use crate::ast::KdlDocument;
-use crate::serializer::serialize_document;
+use crate::serializer::serialize_value_direct;
 
 /// KDL format engine implementing [`FormatEngine`].
 #[derive(Debug, Default, Clone, Copy)]
@@ -36,8 +35,7 @@ impl FormatEngine for KdlEngine {
         dest: &mut dyn IDestination,
         options: &FormatOptions,
     ) -> Result<(), BabbelError> {
-        let doc = KdlDocument::from_value(value);
-        serialize_document(&doc, dest, options.pretty, options.indent)?;
+        serialize_value_direct(value, dest, options.pretty, options.indent)?;
         Ok(())
     }
 }

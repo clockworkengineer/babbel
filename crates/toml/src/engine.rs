@@ -21,7 +21,7 @@ impl FormatEngine for TomlEngine {
 
     fn parse_str(&self, input: &str) -> Result<Value, BabbelError> {
         let node = crate::from_str(input)?;
-        Ok(Value::from(&node))
+        Ok(Value::from(node))
     }
 
     fn serialize(

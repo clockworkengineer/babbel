@@ -8,6 +8,7 @@
 
 /// Allow conversion from ValidationError to YamlError for unified error handling
 #[cfg(feature = "alloc")]
+#[cfg(feature = "validation")]
 impl From<crate::validation::error::ValidationError> for YamlError {
     fn from(e: crate::validation::error::ValidationError) -> Self {
         YamlError::new(ErrorKind::ValidationError, e.to_string())
