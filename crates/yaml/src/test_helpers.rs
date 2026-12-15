@@ -11,7 +11,9 @@
 //! # Usage
 //! Use these helpers to write concise and effective tests for YAML processing code.
 
+#[allow(unused_imports)]
 use crate::error::YamlError;
+#[allow(unused_imports)]
 use crate::{BufferSource, Node, parse};
 
 /// Parse YAML from a string or byte slice, panicking on error.

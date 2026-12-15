@@ -15,4 +15,5 @@ pub trait ISource: ICharStream + IStatefulStream + IIndentationAware {}
 impl<T: ICharStream + IStatefulStream + IIndentationAware + ?Sized> ISource for T {}
 
 /// Trait defining the interface for writing YAML data to a destination, powered by `babbel_core`.
+#[allow(unused_imports)]
 pub use babbel_core::io::traits::IDestination;

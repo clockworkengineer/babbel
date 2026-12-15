@@ -7,6 +7,7 @@
 
 mod analytics;
 mod config;
+mod explore;
 mod extra_commands;
 mod io;
 mod render;
@@ -129,6 +130,9 @@ enum Commands {
 
     /// List all 18 supported formats, extensions, and MIME types
     Formats(FormatsArgs),
+
+    /// Interactive terminal explorer (tree, table, live JSONPath/transform, format toggle)
+    Explore(ExploreArgs),
 
     /// Generate shell autocompletions (bash, zsh, fish, powershell, elvish)
     #[cfg(feature = "completions")]
@@ -826,6 +830,16 @@ struct FormatsArgs {
     style: TableStyle,
 }
 
+#[derive(Args, Debug)]
+struct ExploreArgs {
+    /// Path to file to explore interactively (omit or use '-' for stdin)
+    input: Option<String>,
+
+    /// Source format override
+    #[arg(short = 'f', long = "from")]
+    from: Option<String>,
+}
+
 fn main() {
     let cli = Cli::parse();
     if let Err(err) = run(cli) {
@@ -871,6 +885,7 @@ fn run(cli: Cli) -> Result<(), CliError> {
         Commands::Xpath(args) => cmd_xpath(args, color),
         Commands::Template(args) => cmd_template(args),
         Commands::Formats(args) => cmd_formats(args),
+        Commands::Explore(args) => cmd_explore(args),
         #[cfg(feature = "completions")]
         Commands::Completions(args) => cmd_completions(args),
     }
@@ -2368,4 +2383,11 @@ fn cmd_formats(args: FormatsArgs) -> Result<(), CliError> {
         render_table(&Value::Array(rows), args.style, None, None, 0, None, 48)
     );
     Ok(())
+}
+
+fn cmd_explore(args: ExploreArgs) -> Result<(), CliError> {
+    let (bytes, ext, label) = read_input(args.input.as_deref())?;
+    let engine = detect_engine(args.from.as_deref(), ext.as_deref(), Some(&bytes))?;
+    let val = parse_value(engine.as_ref(), &bytes, &label)?;
+    explore::run_explorer(val, &label, engine.format_id())
 }

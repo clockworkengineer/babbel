@@ -49,6 +49,20 @@ jobs:
         run: cargo test --workspace --all-targets
       - name: Run Doctests
         run: cargo test --workspace --doc
+      - name: Run CLI E2E Tests
+        run: cargo test -p babbel-cli --test cli_e2e
+
+  release-small-size:
+    name: Release-Small CLI Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Build release-small babbel-cli
+        run: |
+          cargo build --profile release-small -p babbel-cli --no-default-features
+          ls -lh target/release-small/babbel
 
   embedded-nostd:
     name: Embedded & No-std Check

@@ -4,6 +4,27 @@ This document details the architectural enhancements, release highlights, backwa
 
 ---
 
+## 0. Release Highlights: Babbel v0.3.x / Next (Size, Performance & Best-in-Class CLI)
+
+### Performance & Binary Size
+- **Direct Zero-Copy Parsers & Fast Paths**:
+  - Added direct `&[u8] → Value` fast JSON parser (`JsonEngine`: **23.4 → 50.2 MB/s**, >2× faster).
+  - Replaced `Vec<(usize, char)>` (16× RAM) in `HclParser` with a `&str` byte cursor (official HCL suite: **52.8s → 1.93s**, 27× faster).
+  - Fixed $O(N^2)$ prefix line/column scans in `RonParser`, $O(C^2)$ child-append checks in `XmlDocument`, and eliminated 2 extra full-stream lexer passes + per-token clones + `to_vec()` input copy (`SliceBuffer`) in `babbel_yaml`.
+  - Added direct `&Value` KDL emission (**34.4 → 126.6 MB/s**, 3.7× faster), single-buffer length backpatching in BSON (**154.9 → 318.3 MB/s**), and batched `add_raw_bytes` across CBOR/BSON/MsgPack/Bencode.
+  - Replaced per-call `default_registry()` allocation in `babbel::from_str`/`to_string` with zero-allocation `static_engine` dispatch.
+- **Memory & Dependency Footprint**:
+  - Compacted `BabbelError` from **104 bytes → 8 bytes (-92%)** and `query::Segment` from **~152 bytes → ≤48 bytes (-70%)**.
+  - Removed `regex` dependency from `babbel_yaml` (reusing zero-dependency `babbel_core::schema::Regex`) and unused `thiserror` from `babbel_xml`.
+  - Split `all-formats` vs `full-formats` in `babbel` and gated `clap_complete` behind `completions` in `babbel-cli` (**~1.28 MB** `release-small` binary for all 18 formats + 24 subcommands).
+
+### Best-in-Class `babbel-cli` (24 Subcommands across 18 Formats)
+- **Daily-Driver Scripting**: `-r/--raw-output`, `-e/--exit-status`, `-c/--compact`, `-S/--sort-keys`, `-n/--null-input`, `--arg`, implicit stdin piping, magic-byte/content sniffing, ANSI syntax highlighting (`--color`), caret error snippets, `.babbel.toml` workspace config, and `--watch` live reload.
+- **Data Analytics & Dataset Ops**: `stats` (per-column profiling: min/max/mean/stddev/p50/p95/nulls/uniques/top), cross-format relational `join` (`inner`/`left`/`right`/`outer`), `concat`, `split`, `table` (`unicode`/`ascii`/`markdown`/`plain`), and `formats`.
+- **Developer & Enterprise Tools**: `del`, `flatten`/`unflatten` (`gron`-style), `codegen` (`rust`/`typescript`/`go`/`python`/`sql`), `redact` (PII & secret masking/hashing/dropping), `template` (Mustache/Handlebars with 22+ new `jq`-style transform filters), `xpath` (W3C XPath 1.0), `fmt --c14n` (W3C XML C14N) & `--check`, multi-schema `validate` (JSON Schema, XSD, DTD, Avro + JSON/SARIF CI output), `query --stream` ($O(1)$ RAM JSONL), and interactive `explore` TUI.
+
+---
+
 ## 1. Release Highlights: Babbel v0.2.1
 
 The v0.2.1 release expands Babbel into an enterprise-grade multi-format serialization ecosystem, bringing support for **HashiCorp HCL (Terraform)**, **Apache Avro**, a **Universal CLI**, **RFC 9535 JSONPath querying**, **RFC 6902/7396 Patch & Diff**, and **Draft 7/2020-12 Schema Validation** across **17 workspace crates** and **16 supported formats**.

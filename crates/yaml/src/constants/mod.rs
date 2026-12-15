@@ -32,6 +32,7 @@ pub const CHAR_SINGLE_QUOTE: char = '\'';
 pub const CHAR_ASTERISK: char = '*';
 pub const CHAR_AMPERSAND: char = '&';
 pub const CHAR_SPACE: char = ' ';
+#[allow(dead_code)]
 pub const CHAR_BACKSLASH: char = '\\';
 pub const CHAR_CARRIAGE_RETURN: char = '\r';
 pub const CHAR_TAB: char = '\t';
@@ -46,5 +47,6 @@ pub const CHAR_GREATER_THAN: char = '>';
 pub const STR_LITERAL_BLOCK: &str = "|";
 pub const STR_FOLDED_BLOCK: &str = ">";
 pub const STR_DOC_START: &str = "---";
+#[allow(dead_code)]
 pub const STR_DOC_END: &str = "...";
 // ...existing code...

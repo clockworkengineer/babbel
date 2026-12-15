@@ -20,14 +20,14 @@ impl FormatEngine for YamlEngine {
     }
 
     fn parse_str(&self, input: &str) -> Result<Value, BabbelError> {
-        let mut yaml_src = crate::io::sources::buffer::Buffer::new(input.as_bytes());
+        let mut yaml_src = crate::io::sources::buffer::SliceBuffer::new(input.as_bytes());
         let node = crate::parser::document::parse(&mut yaml_src)?;
         Ok(Value::from(node))
     }
 
     #[cfg(feature = "alloc")]
     fn parse_documents(&self, input: &str) -> Result<alloc::vec::Vec<Value>, BabbelError> {
-        let mut yaml_src = crate::io::sources::buffer::Buffer::new(input.as_bytes());
+        let mut yaml_src = crate::io::sources::buffer::SliceBuffer::new(input.as_bytes());
         let node = crate::parser::document::parse(&mut yaml_src)?;
         match node {
             crate::nodes::node::Node::Documents(docs)

@@ -38,6 +38,46 @@ For commands accepting input paths, passing `-` instructs the CLI to read from s
 
 ## 3. Subcommand Reference
 
+> **All 24 Subcommands**: `convert`, `query`, `diff`, `patch`, `validate`, `fmt`, `inspect`, `set`, `del`, `merge`, `schema`, `flatten`, `unflatten`, `table`, `codegen`, `redact`, `stats`, `join`, `concat`, `split`, `xpath`, `template`, `formats`, `explore`, and `completions`.
+>
+> **Global Highlights**:
+> - `--color <auto|always|never>` (respects `NO_COLOR` & TTY detection)
+> - **Implicit stdin & magic-byte sniffing**: pipe any format (`cat data.yaml | babbel query -q '$.port' --first -r`) without `-` or `-f`.
+> - **Scripting flags**: `-r/--raw-output`, `-e/--exit-status`, `-c/--compact`, `-S/--sort-keys`, `-n/--null-input`, `--arg key=val`, `--all-docs`, `--doc N`, `-s/--slurp`, `--stream`, `--watch`.
+> - **Workspace config**: auto-loads `.babbel.toml` for default settings and `[[schemas]]` glob-to-schema rules.
+
+### Quick Examples of Power Subcommands
+```bash
+# 1. Statistical profiling across Parquet, Avro, CSV, JSON, YAML
+babbel stats sales.parquet --style markdown
+
+# 2. Cross-format relational join (Parquet ⋈ CSV -> JSON/Table)
+babbel join orders.parquet users.csv --on user_id --how left -t table
+
+# 3. Gron-style flatten -> grep -> unflatten into TOML
+babbel flatten config.yaml | grep port | babbel unflatten -t toml
+
+# 4. Generate typed Rust / TypeScript / Go / Python / SQL models
+babbel codegen users.parquet --lang rust --name UserRecord
+
+# 5. Redact PII & secrets (passwords, JWTs, AWS keys, emails)
+babbel redact prod.yaml --secrets --mode mask -o safe.yaml
+
+# 6. Native W3C XPath 1.0 & XML Canonicalization (C14N)
+babbel xpath catalog.xml '//book[@price<20]/title' -r
+babbel fmt doc.xml --c14n
+
+# 7. Multi-schema validation (JSON Schema, XSD, DTD, Avro) with SARIF CI output
+babbel validate order.xml -s order.xsd --output-format sarif
+
+# 8. Mustache/Handlebars template rendering with jq-style filters
+babbel template values.yaml --tpl deploy.tmpl -o deploy.yaml
+
+# 9. O(1) RAM JSONL streaming & interactive terminal explorer
+babbel query huge.jsonl --stream -q '$.level' --first -r
+babbel explore config.yaml
+```
+
 ### 3.1 `babbel convert` — Cross-Format Conversion
 
 Converts documents between any of the 16 supported formats with automatic format autodetection based on file extension.

@@ -144,6 +144,95 @@ impl Buffer {
     }
 }
 
+/// Zero-copy borrowed byte-slice source for YAML parsing (avoids `to_vec()` input copy).
+pub struct SliceBuffer<'a> {
+    buffer: &'a [u8],
+    position: usize,
+    column: usize,
+    line: usize,
+}
+
+impl<'a> SliceBuffer<'a> {
+    #[inline]
+    pub fn new(buffer: &'a [u8]) -> Self {
+        Self {
+            buffer,
+            position: 0,
+            column: 0,
+            line: 0,
+        }
+    }
+}
+
+impl ICharStream for SliceBuffer<'_> {
+    #[inline]
+    fn next(&mut self) {
+        if self.position >= self.buffer.len() {
+            return;
+        }
+        let current_byte = self.buffer[self.position];
+        self.position += 1;
+        match current_byte {
+            b'\n' => {
+                self.line += 1;
+                self.column = 0;
+            }
+            b'\r' => {
+                if self.position >= self.buffer.len() || self.buffer[self.position] != b'\n' {
+                    self.line += 1;
+                    self.column = 0;
+                }
+            }
+            _ => {
+                self.column += 1;
+            }
+        }
+    }
+
+    #[inline]
+    fn current(&mut self) -> Option<char> {
+        self.buffer.get(self.position).map(|&b| b as char)
+    }
+
+    #[inline]
+    fn more(&mut self) -> bool {
+        self.position < self.buffer.len()
+    }
+
+    #[inline]
+    fn reset(&mut self) {
+        self.position = 0;
+        self.column = 0;
+        self.line = 0;
+    }
+}
+
+impl IIndentationAware for SliceBuffer<'_> {
+    #[inline]
+    fn get_current_indent_level(&self) -> usize {
+        self.column
+    }
+}
+
+impl IStatefulStream for SliceBuffer<'_> {
+    #[inline]
+    fn save_state(&mut self) -> crate::io::traits::SaveState {
+        crate::io::traits::SaveState {
+            pos: self.position as u64,
+            current_byte: self.buffer.get(self.position).copied(),
+            column: self.column,
+            line: self.line,
+        }
+    }
+
+    #[inline]
+    fn restore_state(&mut self, state: crate::io::traits::SaveState) {
+        self.position = state.pos as usize;
+        self.column = state.column;
+        self.line = state.line;
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

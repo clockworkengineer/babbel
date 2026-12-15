@@ -5,6 +5,7 @@
 //!
 //! Copyright (c) 2026 YAML Library Developers
 
+#[allow(unused_imports)]
 pub use babbel_core::escape::{escape_for_json, escape_for_xml};
 
 #[cfg(test)]

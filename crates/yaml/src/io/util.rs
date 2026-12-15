@@ -8,6 +8,7 @@
 use std::io::{Read, Result, Write};
 
 /// Read all bytes from a reader into a Vec<u8>
+#[allow(dead_code)]
 pub fn read_all<R: Read>(mut reader: R) -> Result<Vec<u8>> {
     let mut buf = Vec::new();
     reader.read_to_end(&mut buf)?;
