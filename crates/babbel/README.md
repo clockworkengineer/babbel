@@ -4,7 +4,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](../../LICENSE)
 [![Rust Edition](https://img.shields.io/badge/edition-2024-orange)](Cargo.toml)
 
-The master facade crate for the **Babbel** multi-format serialization and document processing ecosystem. It provides unified ergonomics, re-exports all domain engines (JSON, TOML, YAML, XML, Bencode, CSV, TSV, INI, JSON Lines), provides dynamic format resolution via `FormatRegistry`, and powers open-ended, $O(N)$ cross-format conversion pipelines.
+The master facade crate for the **Babbel** multi-format serialization and document processing ecosystem. It provides unified ergonomics, re-exports all 18 domain engines (JSON, JSON5, JSONC, JSONL, YAML, XML, TOML, Bencode, CSV, TSV, INI, MessagePack, CBOR, BSON, RON, KDL, Apache Parquet, HashiCorp HCL, and Apache Avro), provides zero-allocation static dispatch (`static_engine`) plus dynamic discovery via `FormatRegistry`, and powers open-ended, $O(N)$ cross-format conversion pipelines.
 
 ---
 
@@ -12,11 +12,9 @@ The master facade crate for the **Babbel** multi-format serialization and docume
 
 - **Unified Prelude**: Access all formats and text processing primitives with a single dependency.
 - **Polyglot Parsing**: Parse JSON, TOML, YAML, XML, Bencode, CSV/TSV, and INI into idiomatic typed representations.
-- **Universal Cross-Conversion**: Convert documents between 9 arbitrary formats without manual intermediate representations:
-  - JSON $\leftrightarrow$ TOML $\leftrightarrow$ YAML $\leftrightarrow$ XML $\leftrightarrow$ Bencode
-  - CSV / TSV $\leftrightarrow$ JSON $\leftrightarrow$ TOML $\leftrightarrow$ YAML
-  - INI / .env $\leftrightarrow$ JSON $\leftrightarrow$ TOML $\leftrightarrow$ YAML
-  - JSON Lines $\leftrightarrow$ JSON $\leftrightarrow$ TOML $\leftrightarrow$ CSV
+- **Universal Cross-Conversion**: Convert documents between all **18 formats** without manual intermediate representations:
+  - Text & Config: JSON / JSON5 / JSONC / JSONL $\leftrightarrow$ YAML $\leftrightarrow$ TOML $\leftrightarrow$ XML $\leftrightarrow$ KDL $\leftrightarrow$ RON $\leftrightarrow$ HCL $\leftrightarrow$ CSV / TSV $\leftrightarrow$ INI / `.env`
+  - Binary & Analytical: MessagePack $\leftrightarrow$ CBOR $\leftrightarrow$ BSON $\leftrightarrow$ BitTorrent Bencode $\leftrightarrow$ Apache Parquet $\leftrightarrow$ Apache Avro
 - **Engine-Driven Pipelines (`convert_format`)**: Open-ended pipelines accepting any `FormatEngine` (OCP & DIP).
 - **Dynamic Format Discovery**: Look up format engines dynamically by format ID, MIME type, or file extension via `FormatRegistry`.
 - **Zero-Allocation Embedded Module (`babbel::embedded`)**:
@@ -39,7 +37,7 @@ Add `babbel` to your `Cargo.toml`:
 
 ```toml
 [dependencies]
-babbel = "0.3.0"
+babbel = "0.4.0"
 ```
 
 Or as a workspace path dependency:
@@ -51,21 +49,17 @@ babbel = { path = "crates/babbel" }
 
 ### Feature Flags
 
-By default, all formats and the conversion pipeline are enabled (`["std", "json", "toml", "yaml", "xml", "bencode", "msgpack", "cbor", "bson", "convert", "serde"]`). To minimize binary size, enable only what you need:
+Use `all-formats` (lightweight format bundle, no `serde`) or `full-formats` (adds `serde` + `convert`), or enable only the individual formats your application needs to minimize binary size:
 
 | Feature | Description |
 | :--- | :--- |
 | `std` *(default)* | Enables standard library I/O and OS integration. |
 | `alloc` | Enables heap allocation without full `std` (`no_std` environments). |
-| `json` *(default)* | Re-exports `babbel_json` (`babbel::json`, `JsonEngine`, pull parser). |
-| `toml` *(default)* | Re-exports `babbel_toml` (`babbel::toml`, `TomlEngine`, pull parser). |
-| `yaml` *(default)* | Re-exports `babbel_yaml` (`babbel::yaml`, `YamlEngine`). |
-| `xml` *(default)* | Re-exports `babbel_xml` (`babbel::xml`, `XmlEngine`, pull parser). |
-| `bencode` *(default)* | Re-exports `babbel_bencode` (`babbel::bencode`, `BencodeEngine`). |
-| `msgpack` *(default)* | Re-exports `babbel_msgpack` (`babbel::msgpack`, `MsgPackEngine`). |
-| `cbor` *(default)* | Re-exports `babbel_cbor` (`babbel::cbor`, `CborEngine`). |
-| `bson` *(default)* | Re-exports `babbel_bson` (`babbel::bson`, `BsonEngine`). |
-| `convert` *(default)* | Enables the `babbel::convert` cross-format conversion pipeline across all 12 formats. |
+| `all-formats` | Enables all format crates without pulling in `serde`. |
+| `full-formats` *(default)* | Enables `all-formats` + `convert` + `serde`. |
+| `json`, `toml`, `yaml`, `xml`, `bencode` | Core text & Bencode engines (plus JSON5, JSONC, JSONL, CSV/TSV, INI). |
+| `msgpack`, `cbor`, `bson`, `ron`, `kdl`, `parquet`, `hcl`, `avro` | Additional binary, analytical, and config format engines. |
+| `convert` *(default)* | Enables the `babbel::convert` cross-format conversion pipeline across all 18 formats. |
 | `serde` *(default)* | Enables universal `serde` serializing and deserializing for `Value`. |
 
 

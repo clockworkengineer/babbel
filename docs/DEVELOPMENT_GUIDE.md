@@ -7,7 +7,7 @@ This guide covers developer workflows, toolchain prerequisites, build optimizati
 ## 1. Prerequisites & Environment Setup
 
 ### 1.1 Rust Toolchain
-Babbel uses Rust **2024 Edition** across all crates. A toolchain of Rust 1.88.0 or newer is required:
+Babbel uses Rust **2024 Edition** across all crates (MSRV **1.85.0**, declared in root `Cargo.toml`):
 
 ```bash
 rustup update stable
@@ -30,7 +30,8 @@ babbel/
 ├── crates/
 │   ├── babbel/         # Tier 2: Master facade & conversion pipeline
 │   ├── babbel_core/    # Tier 0: Kernel (I/O, AST, CSV, INI, embedded)
-│   ├── cli/            # Tier 3: babbel-cli universal executable
+│   ├── cli/            # Tier 3: babbel-cli universal executable (24 subcommands, optional --features tui)
+│   ├── wasm/           # Tier 3: babbel-wasm WebAssembly bindings & browser playground
 │   ├── json/           # Tier 1: babbel_json (DOM, pointer, patch, lines)
 │   ├── yaml/           # Tier 1: babbel_yaml (YAML 1.2, anchors, tags)
 │   ├── bencode/        # Tier 1: babbel_bencode (BitTorrent, borrowed DOM)
@@ -93,7 +94,30 @@ The size thresholds are:
 Any modification that increases the byte size of an AST node will trigger a test failure in `size_checks.rs`.
 
 ### 3.4 Official Conformance Test Suites
-Babbel supports running official specification test suites for XML and YAML:
+Babbel ships automated fetch scripts for all **12 external conformance suites** (JSON, YAML, XML, TOML, HCL, KDL, RON, Avro, BSON, CBOR, MessagePack, Parquet):
+
+```bash
+# Fetch all 12 external conformance suites in one command
+# Windows (PowerShell):
+powershell -ExecutionPolicy Bypass -File scripts/fetch_all_suites.ps1
+# Linux/macOS:
+./scripts/fetch_all_suites.sh
+
+# Run every unit, integration, doctest, and conformance suite across the workspace
+cargo test --workspace --no-fail-fast
+```
+
+#### Building Optional Targets (`tui`, `release-small`, `wasm`)
+```bash
+# Lean CLI binary (~1.28 MB)
+cargo build --profile release-small -p babbel-cli
+
+# CLI with full-screen ratatui + crossterm TUI
+cargo check -p babbel-cli --features tui
+
+# WebAssembly bindings for browser playground
+wasm-pack build crates/wasm --target web --release
+```
 
 #### A. Official W3C XML Conformance Test Suite (XML TS 20130923)
 The runner dynamically executes 2,144 official test cases with full panic isolation:

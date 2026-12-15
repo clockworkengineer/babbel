@@ -12,11 +12,11 @@ A Rust library for parsing, constructing, and converting Bencode data. Designed 
 - Parse Bencode into a typed tree (`Node`)
 - Serialize `Node` back to canonical Bencode
 - Convert `Node` to JSON, YAML, XML, or TOML (optional Cargo features)
-- Zero-copy borrowed parsing via `BorrowedNode` — no heap allocation
+- Zero-copy borrowed parsing via `BorrowedNode` â€” no heap allocation
 - `no_std` compatible (disable the default `std` feature)
 - Memory pool / arena allocation (`Arena`, `StackBuffer`, `MemoryTracker`)
-- Stack-based iterative parser — safe for deeply nested structures
-- Validation helpers for ergonomic field extraction (`get_required`, `get_int_required`, …)
+- Stack-based iterative parser â€” safe for deeply nested structures
+- Validation helpers for ergonomic field extraction (`get_required`, `get_int_required`, â€¦)
 - Configurable parsing depth (`ParserConfig`) and canonicalisation enforcement (`EncoderConfig`)
 - Read/write from files or in-memory buffers
 
@@ -26,7 +26,7 @@ Add to your `Cargo.toml`:
 
 ```toml
 [dependencies]
-babbel_bencode = "0.2.0"
+babbel_bencode = "0.4.0"
 ```
 
 Or as a path dependency within this workspace:
@@ -42,7 +42,7 @@ To minimise binary size, disable unused format-conversion features:
 
 ```toml
 [dependencies]
-babbel_bencode = { version = "0.2.0", default-features = false, features = ["std", "json"] }
+babbel_bencode = { version = "0.4.0", default-features = false, features = ["std", "json"] }
 ```
 
 Available features: `std` (default), `json`, `toml`, `xml`, `yaml`.
@@ -113,11 +113,11 @@ let age:  i64  = node.get_int_required("age")?;
 ## Data Model
 
 ```
-Node::Integer(i64)                      — Bencode integer
-Node::Str(String)                       — Bencode string (UTF-8)
-Node::List(Vec<Node>)                   — Bencode list
-Node::Dictionary(HashMap<String, Node>) — Bencode dictionary
-Node::None                              — Empty / uninitialized node
+Node::Integer(i64)                      â€” Bencode integer
+Node::Str(String)                       â€” Bencode string (UTF-8)
+Node::List(Vec<Node>)                   â€” Bencode list
+Node::Dictionary(HashMap<String, Node>) â€” Bencode dictionary
+Node::None                              â€” Empty / uninitialized node
 ```
 
 Nodes implement `Clone`, `Debug`, `PartialEq`, and `Display`.
@@ -230,8 +230,8 @@ let encoder = EncoderConfig::new()
 | Function | Description |
 |---|---|
 | `version()` | Returns the library version string |
-| `read_file(path)` | Read a file to `String` (`std` feature) → `Result<String, io::Error>` |
-| `write_file(path, content)` | Write a string to a file (`std` feature) → `Result<(), io::Error>` |
+| `read_file(path)` | Read a file to `String` (`std` feature) â†’ `Result<String, io::Error>` |
+| `write_file(path, content)` | Write a string to a file (`std` feature) â†’ `Result<(), io::Error>` |
 
 ## Error Handling
 
@@ -265,11 +265,11 @@ Rust **1.85.0** (edition 2024).
 ## Documentation
 
 See the [Documentation Hub](../../docs/README.md) for complete guides:
-- [Embedded Systems Guide](../../docs/EMBEDDED_GUIDE.md) — `no_std`, stack allocation, and memory bounds
-- [Architecture Guide](../../docs/ARCHITECTURE.md) — 3-tier layering model and SOLID design
-- [Development Guide](../../docs/DEVELOPMENT_GUIDE.md) — contributing and project structure
-- [Security Policy](../../docs/SECURITY.md) — 64 MB length prefix limit and defenses
-- [Contributing Guidelines](../../docs/CONTRIBUTING.md) — pull requests and code standards
+- [Embedded Systems Guide](../../docs/EMBEDDED_GUIDE.md) â€” `no_std`, stack allocation, and memory bounds
+- [Architecture Guide](../../docs/ARCHITECTURE.md) â€” 3-tier layering model and SOLID design
+- [Development Guide](../../docs/DEVELOPMENT_GUIDE.md) â€” contributing and project structure
+- [Security Policy](../../docs/SECURITY.md) â€” 64 MB length prefix limit and defenses
+- [Contributing Guidelines](../../docs/CONTRIBUTING.md) â€” pull requests and code standards
 
 ## Support
 

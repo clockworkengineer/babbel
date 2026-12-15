@@ -127,10 +127,11 @@ graph TD
 * **Abstractions**: All format engines depend on `babbel_core::io` abstractions rather than hardcoded OS files or heap buffers.
 * **Autonomy**: Each crate can be consumed independently with minimal binary footprint.
 
-### Layer 2: Facade, CLI & Interoperability (`babbel`, `babbel-cli`)
-* **Ergonomics**: Provides unified prelude imports and re-exports all format engines and core text engines under feature flags.
-* **$O(N)$ Universal Conversion**: Cross-format conversion pipelines (`babbel::convert::convert_format`, `convert_format_bytes`) between all 16 supported formats route through abstract `FormatEngine` and `Value` AST with zero circular dependencies.
-* **Universal CLI Tooling (`babbel-cli`)**: Developer command-line interface providing `convert`, `query`, `diff`, `patch`, `validate`, `fmt`, and `inspect` subcommands.
+### Layer 2: Facade, CLI, WASM & Interoperability (`babbel`, `babbel-cli`, `babbel-wasm`)
+* **Ergonomics**: Provides unified prelude imports, zero-allocation static engine dispatch (`static_engine`), and re-exports all format engines under `all-formats` / `full-formats` feature flags.
+* **$O(N)$ Universal Conversion**: Cross-format conversion pipelines (`babbel::convert::convert_format`, `convert_format_bytes`) between all 18 supported formats route through abstract `FormatEngine` and `Value` AST with zero circular dependencies and compact 8-byte boxed `BabbelError`.
+* **Universal CLI Tooling (`babbel-cli`)**: Developer command-line interface providing 24 subcommands across all 18 formats (plus opt-in `--features tui` full-screen explorer).
+* **WebAssembly (`babbel-wasm`)**: `wasm-bindgen` bindings and single-file interactive browser playground (`crates/wasm/playground.html`).
 
 ---
 

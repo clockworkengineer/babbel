@@ -1,6 +1,6 @@
 # Babbel JSON Patch & Structural Diff Guide
 
-Babbel provides comprehensive support for **RFC 6902 JSON Patch**, **RFC 7396 JSON Merge Patch**, and automated **structural document diffing** across universal [`Value`](../crates/babbel_core/src/model.rs) trees. This enables declarative, atomic configuration updates and delta calculations across all 16 supported formats.
+Babbel provides comprehensive support for **RFC 6902 JSON Patch**, **RFC 7396 JSON Merge Patch**, and automated **structural document diffing** across universal [`Value`](../crates/babbel_core/src/model.rs) trees. This enables declarative, atomic configuration updates and delta calculations across all 18 supported formats.
 
 ---
 

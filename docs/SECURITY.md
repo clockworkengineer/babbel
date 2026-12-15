@@ -45,8 +45,8 @@ Security updates are actively applied to the latest release of Babbel:
 
 | Version | Supported |
 | :--- | :--- |
-| `0.2.x` | ✅ Yes |
-| `< 0.2.0` | ❌ No |
+| `0.4.x` | ✅ Yes |
+| `< 0.4.0` | ❌ No |
 
 ---
 

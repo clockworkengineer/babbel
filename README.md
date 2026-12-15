@@ -7,19 +7,22 @@
 [![Architecture: SOLID](https://img.shields.io/badge/architecture-SOLID%20%26%20DRY-purple.svg)](docs/SOLID_ARCHITECTURE_GUIDE.md)
 [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-Donate-FFDD00?logo=buy-me-a-coffee&logoColor=black)](https://buymeacoffee.com/roberttizz1)
 
-A high-performance, polyglot serialization, parsing, and document manipulation workspace in Rust. Babbel brings together **JSON**, **YAML**, **Bencode**, **XML**, **TOML**, **CSV / TSV**, **INI / Properties**, **JSON Lines**, **MessagePack**, **CBOR**, **BSON**, **RON**, **KDL**, **Apache Parquet**, **HashiCorp HCL**, and **Apache Avro** under a unified, modular architecture adhering strictly to **DRY** (Don't Repeat Yourself) and **SOLID** engineering principles.
+A high-performance, polyglot serialization, parsing, and document manipulation workspace in Rust. Babbel brings together **JSON / JSON5 / JSONC**, **YAML**, **Bencode**, **XML**, **TOML**, **CSV / TSV**, **INI / Properties**, **JSON Lines**, **MessagePack**, **CBOR**, **BSON**, **RON**, **KDL**, **Apache Parquet**, **HashiCorp HCL**, and **Apache Avro** (**18 formats**) under a unified, modular architecture adhering strictly to **DRY** (Don't Repeat Yourself) and **SOLID** engineering principles.
 
 📖 **Documentation & Guides**:
 - [Documentation Hub](docs/README.md) — Central directory of all specifications, guides, and tutorials
 - [SOLID Architecture Whitepaper](docs/SOLID_ARCHITECTURE_GUIDE.md) — Comprehensive guide to the 6-phase SOLID implementation
 - [Format Engine Plugin Guide](docs/FORMAT_ENGINE_PLUGIN_GUIDE.md) — Tutorial on implementing and registering custom format engines
 - [Architecture Guide](docs/ARCHITECTURE.md) — 3-tier layering model, memory bounds, and design principles
-- [CLI User Guide](docs/CLI_GUIDE.md) — Command-line tool manual (`convert`, `query`, `diff`, `patch`, `validate`, `fmt`, `inspect`)
+- [CLI User Guide](docs/CLI_GUIDE.md) — Command-line tool manual (24 subcommands across 18 formats + optional `--features tui`)
+- [Interactive Explorer & TUI Guide](docs/INTERACTIVE_EXPLORER_TUI_GUIDE.md) — Zero-dep REPL & full-screen `ratatui` TUI (`babbel explore`)
+- [Transform Pipelines, Templates & Config Guide](docs/TRANSFORM_AND_TEMPLATE_GUIDE.md) — `jq`-style pipelines, Mustache/Handlebars templates, and `.babbel.toml`
+- [WebAssembly & Browser Playground Guide](docs/WASM_AND_PLAYGROUND_GUIDE.md) — `babbel-wasm` bindings and interactive browser playground
 - [JSONPath Query Guide](docs/JSONPATH_QUERY_GUIDE.md) — Format-agnostic RFC 9535 document querying across universal `Value`
 - [JSON Patch & Diff Guide](docs/JSON_PATCH_AND_DIFF_GUIDE.md) — RFC 6902 atomic patching, RFC 7396 merge patching, and AST diffing
 - [Serde Integration Guide](docs/SERDE_INTEGRATION_GUIDE.md) — Idiomatic Serde serialization & deserialization across all formats
 - [Schema Validation Guide](docs/SCHEMA_VALIDATION_GUIDE.md) — JSON Schema (Draft 7/2020-12), XML DTD/XSD, and Avro schema validation
-- [Conversion Matrix](docs/CONVERSION_MATRIX.md) — Universal $O(N)$ cross-format conversion reference & options across 16 formats
+- [Conversion Matrix](docs/CONVERSION_MATRIX.md) — Universal $O(N)$ cross-format conversion reference & options across 18 formats
 - [Embedded Systems Guide](docs/EMBEDDED_GUIDE.md) — `no_std`, stack buffers (`StackBuffer`), and zero-allocation pull parsers
 - [Memory & Benchmarks](docs/BENCHMARKS_AND_MEMORY.md) — Struct size bounds verification (`size_checks.rs`)
 - [Official Conformance Matrix](docs/conformance/README.md) — Specification compliance directory & pass rates
@@ -46,11 +49,11 @@ A high-performance, polyglot serialization, parsing, and document manipulation w
 
 ## Workspace Architecture
 
-Babbel is structured as an interconnected multi-crate workspace across **17 specialized crates**:
+Babbel is structured as an interconnected multi-crate workspace across **18 specialized crates**:
 
 | Crate | Package Docs | Directory | Description |
 | :--- | :--- | :--- | :--- |
-| **`babbel`** | [README](crates/babbel/README.md) | [`crates/babbel`](crates/babbel) | Master facade crate providing high-level ergonomics, prelude, dynamic `FormatRegistry`, and open-ended conversion pipelines across 16 formats. |
+| **`babbel`** | [README](crates/babbel/README.md) | [`crates/babbel`](crates/babbel) | Master facade crate providing high-level ergonomics, prelude, dynamic `FormatRegistry`, zero-alloc `static_engine` dispatch, and open-ended conversion pipelines across 18 formats. |
 | **`babbel_core`** | [README](crates/babbel_core/README.md) | [`crates/babbel_core`](crates/babbel_core) | Core architectural kernel containing streaming traits (`ISource`, `IDestination`, `ILineReader`), `FormatEngine` interface, universal `Value` AST, RFC 4180 CSV/TSV, sectioned INI/.env, frontmatter processing, Unicode BOM detection, and embedded primitives. |
 | **`babbel_json`** | [README](crates/json/README.md) | [`crates/json`](crates/json) | Full-featured JSON DOM engine, `JsonEngine`, RFC 6901 JSON Pointer, RFC 7396 JSON Merge Patch, JSON Lines streaming, and zero-allocation `JsonPullParser`. |
 | **`babbel_yaml`** | [README](crates/yaml/README.md) | [`crates/yaml`](crates/yaml) | YAML 1.2 parser and emitter, `YamlEngine`, anchors, aliases, custom tags, multiline block scalars, and SRP-decomposed modules. |
@@ -65,7 +68,8 @@ Babbel is structured as an interconnected multi-crate workspace across **17 spec
 | **`babbel_parquet`** | [README](crates/parquet/README.md) | [`crates/parquet`](crates/parquet) | Fast, pure-Rust Apache Parquet columnar reader, writer, and `ParquetEngine` with zero external dependencies. |
 | **`babbel_hcl`** | [README](crates/hcl/README.md) | [`crates/hcl`](crates/hcl) | HashiCorp Configuration Language (HCL v2) and Terraform parser, serializer, and `HclEngine` with zero external dependencies. |
 | **`babbel_avro`** | [README](crates/avro/README.md) | [`crates/avro`](crates/avro) | Fast, pure-Rust Apache Avro binary and Object Container File (OCF) parser, serializer, and `AvroEngine` with zero external dependencies. |
-| **`babbel-cli`** | [README](crates/cli/README.md) | [`crates/cli`](crates/cli) | Universal command-line interface tool providing document conversions, JSONPath querying, diffing, patching, and formatting. |
+| **`babbel-cli`** | [README](crates/cli/README.md) | [`crates/cli`](crates/cli) | Universal command-line toolkit (24 subcommands across 18 formats, ~1.28 MB `release-small`, optional `--features tui` full-screen explorer). |
+| **`babbel-wasm`** | [README](crates/wasm/README.md) | [`crates/wasm`](crates/wasm) | WebAssembly (`wasm-bindgen`) bindings and single-file interactive browser playground (`playground.html`). |
 
 ---
 

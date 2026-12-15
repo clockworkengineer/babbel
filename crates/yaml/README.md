@@ -1,4 +1,4 @@
-# babbel_yaml 🦀
+# babbel_yaml ðŸ¦€
 
 [![Rust](https://img.shields.io/badge/rust-1.88.0+-orange.svg)](https://www.rust-lang.org)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
@@ -8,10 +8,10 @@
 
 A comprehensive, high-performance YAML library for Rust with full YAML 1.2 specification compliance (100%, 402/402 tests passing as of Mar 2026), excellent ergonomics, advanced error handling, validation, and extensive format conversion capabilities.
 
-## ✨ Features
+## âœ¨ Features
 
 
-### 🏅 **Core YAML Support**
+### ðŸ… **Core YAML Support**
 - **100% YAML 1.2 specification compliance** (402/402 tests passing)
 - **Unicode-aware parsing** with BOM detection
 - **Multi-document streams** support
@@ -23,7 +23,7 @@ A comprehensive, high-performance YAML library for Rust with full YAML 1.2 speci
 - **All collection types**: sequences, mappings, sets
 
 
-### 🏷️ **Advanced Tag Support**
+### ðŸ·ï¸ **Advanced Tag Support**
 - **Standard YAML tags**: `!!str`, `!!int`, `!!float`, `!!bool`, `!!null`
 - **Collection tags**: `!!seq`, `!!map`, `!!set`
 - **Binary data**: `!!binary` with base64 validation
@@ -34,15 +34,15 @@ A comprehensive, high-performance YAML library for Rust with full YAML 1.2 speci
 - **Custom tags**: preservation and round-trip support
 
 
-### 🔄 **Multi-Format Conversion**
-- **YAML** ↔ Native format with pretty-printing
-- **JSON** ↔ With pretty-printing support
-- **XML** ↔ With configurable formatting
-- **TOML** ↔ With table structure preservation
-- **Bencode** ↔ For BitTorrent applications
+### ðŸ”„ **Multi-Format Conversion**
+- **YAML** â†” Native format with pretty-printing
+- **JSON** â†” With pretty-printing support
+- **XML** â†” With configurable formatting
+- **TOML** â†” With table structure preservation
+- **Bencode** â†” For BitTorrent applications
 
 
-### 🚀 **Performance, Safety & Validation**
+### ðŸš€ **Performance, Safety & Validation**
 - **Zero-copy parsing** where possible
 - **Memory-efficient** node representation
 - **Thread-safe** operations
@@ -52,34 +52,34 @@ A comprehensive, high-performance YAML library for Rust with full YAML 1.2 speci
 - **Error codes and suggestions** for programmatic error handling
 
 
-### 🔨 **Fluent Builder API**
+### ðŸ”¨ **Fluent Builder API**
 - **`ArrayBuilder`** - Chainable API for constructing sequences
 - **`MappingBuilder`** - Chainable API for constructing mappings
 - **`SetBuilder`** - Chainable API for constructing sets
 - **`make_node!` macro** - Concise literal syntax for node construction
 
 
-### 🔍 **Developer Tools**
+### ðŸ” **Developer Tools**
 - **Node inspection** (`NodeDebugger`, `node_type`, `node_depth`, `print_tree`)
 - **Node diffing** (`diff_nodes`, `DiffResult`) for comparing document trees
 - **Execution tracing** (`Tracer`, `TraceGuard`) for debugging
 - **Debug assertions** (`DebugAssert`, `DebugContext`) with configurable levels
 
 
-### 🧪 **Testing Infrastructure**
+### ðŸ§ª **Testing Infrastructure**
 - **Fuzz testing** (`YamlFuzzer`, `fuzz_parse`, `fuzz_roundtrip`) for robustness
 - **Property-based testing** (`PropertySuite`) for invariant checking
 - **Memory safety auditing** (`SafetyAudit`, `audit_node`) for correctness
 
 
-### ⚡ **Optimization Utilities**
+### âš¡ **Optimization Utilities**
 - **`CapacityHints`** for pre-sizing allocations
 - **`FastPathDetector`** for common YAML pattern shortcuts
 - **`NodeBuilder`** with allocation reuse
 - **`StringInterner` / `SimpleInterner`** for string deduplication
 - **`InternedString`** / `CommonStrings`** for zero-cost key sharing
 
-## 🛡️ Error Handling & Validation
+## ðŸ›¡ï¸ Error Handling & Validation
 
 ### Centralized Error Handling (Contributor Note)
 
@@ -103,13 +103,13 @@ This ensures all errors are consistent, include context, and are easy to maintai
 - **Built-in validators**: type, range, length, pattern, enum, required, custom
 - **Comprehensive validation examples** in `examples/yaml_validation/`
 
-## 📦 Installation
+## ðŸ“¦ Installation
 
 Add this to your `Cargo.toml`:
 
 ```toml
 [dependencies]
-babbel_yaml = "0.2.0"
+babbel_yaml = "0.4.0"
 ```
 
 Or as a workspace path dependency:
@@ -121,7 +121,7 @@ babbel_yaml = { path = "crates/yaml" }
 
 Streaming I/O in `babbel_yaml` is unified with and powered by [`babbel_core::io`](../babbel_core) (`FileDestination`, `Buffer`, `ICharStream`, `IIndentationAware`).
 
-## 🚀 Quick Start
+## ðŸš€ Quick Start
 
 ### Basic Parsing
 
@@ -252,7 +252,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-## 📚 API Reference
+## ðŸ“š API Reference
 
 ### Core Types
 
@@ -286,17 +286,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 | `write_file_from_string()` | Write file with specified encoding |
 | `detect_format()` | Detect Unicode format from BOM |
 
-## 🎯 Examples
+## ðŸŽ¯ Examples
 
 The repository includes 23 comprehensive examples:
 
 | Example | Description |
 |---------|-------------|
 | [yaml_parse_and_stringify](examples/yaml_parse_and_stringify.rs) | Basic parsing and serialization |
-| [yaml_to_json](examples/yaml_to_json.rs) | YAML → JSON conversion |
-| [yaml_to_xml](examples/yaml_to_xml.rs) | YAML → XML conversion |
-| [yaml_to_toml](examples/yaml_to_toml.rs) | YAML → TOML conversion |
-| [yaml_to_bencode](examples/yaml_to_bencode.rs) | YAML → Bencode conversion |
+| [yaml_to_json](examples/yaml_to_json.rs) | YAML â†’ JSON conversion |
+| [yaml_to_xml](examples/yaml_to_xml.rs) | YAML â†’ XML conversion |
+| [yaml_to_toml](examples/yaml_to_toml.rs) | YAML â†’ TOML conversion |
+| [yaml_to_bencode](examples/yaml_to_bencode.rs) | YAML â†’ Bencode conversion |
 | [yaml_anchors_aliases](examples/yaml_anchors_aliases.rs) | Anchors, aliases, and merge keys |
 | [yaml_advanced_tags](examples/yaml_advanced_tags.rs) | Custom and standard tag handling |
 | [yaml_multi_document](examples/yaml_multi_document.rs) | Multi-document YAML streams |
@@ -321,7 +321,7 @@ cargo run -p yaml_to_json
 cargo run -p yaml_validation
 ```
 
-## 🧪 Testing
+## ðŸ§ª Testing
 
 The library includes an extensive test suite with 1014+ tests covering:
 
@@ -350,7 +350,7 @@ cargo test error_handling
 cargo test -- --nocapture
 ```
 
-## 🪵 Debug Logging
+## ðŸªµ Debug Logging
 
 Debug logging is opt-in and disabled by default to avoid overhead. Enable it with the `debug-trace` feature and a logger (e.g., `env_logger`).
 
@@ -394,7 +394,7 @@ Notes:
 - Set `babbel_yaml=trace` for maximum verbosity (may be very chatty).
 - Feature-gating ensures zero overhead when `debug-trace` is not enabled.
 
-## 🔧 Performance
+## ðŸ”§ Performance
 
 babbel_yaml is designed for performance:
 
@@ -403,7 +403,7 @@ babbel_yaml is designed for performance:
 - **Zero-copy strings** - Where possible, reference original data
 - **Zero dependencies** - Pure Rust with 0 external dependencies for production and tests
 
-## 📚 Documentation
+## ðŸ“š Documentation
 
 See the [Documentation Hub](../../docs/README.md) for full workspace guides:
 - [Architecture Guide](../../docs/ARCHITECTURE.md)
@@ -412,7 +412,7 @@ See the [Documentation Hub](../../docs/README.md) for full workspace guides:
 - [Embedded Systems Guide](../../docs/EMBEDDED_GUIDE.md)
 - [Security Policy](../../docs/SECURITY.md)
 
-## 🤝 Contributing
+## ðŸ¤ Contributing
 
 Contributions are welcome! Please feel free to submit a Pull Request. For major changes, please open an issue first to discuss what you would like to change.
 
@@ -432,19 +432,19 @@ cargo test -p babbel_yaml
 - Add tests for new functionality
 - Update documentation as needed
 
-## 📄 License
+## ðŸ“„ License
 
 This project is licensed under the MIT License - see the [LICENSE](../../LICENSE) file for details.
 
-## 🙏 Acknowledgments
+## ðŸ™ Acknowledgments
 
 - **YAML 1.2 Specification** - [yaml.org](https://yaml.org/spec/1.2.2/)
 - **Rust Community** - For excellent tooling and ecosystem
 - **Contributors** - Everyone who helped improve this library
 
-## 📊 Project Stats
+## ðŸ“Š Project Stats
 
-- **Language**: Rust 🦀
+- **Language**: Rust ðŸ¦€
 - **Minimum Rust Version**: 1.88.0
 - **Lines of Code**: ~15,000+
 - **Internal Tests**: 1014+ passing
@@ -454,6 +454,6 @@ This project is licensed under the MIT License - see the [LICENSE](../../LICENSE
 
 ---
 
-**Made with ❤️ and 🦀 by the babbel_yaml team**
+**Made with â¤ï¸ and ðŸ¦€ by the babbel_yaml team**
 
 *For questions, issues, or contributions, please visit our [GitHub repository](https://github.com/clockworkengineer/babbel).*

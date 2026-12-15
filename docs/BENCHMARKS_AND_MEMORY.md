@@ -19,6 +19,16 @@ Babbel strictly enforces compact struct sizes, verified by continuous automated 
 | **`babbel_json::Node`** | **56 bytes** | $\le 56$ bytes | Compacted discriminant and pointer representation. |
 | **`babbel_bencode::Node`** | **56 bytes** | $\le 56$ bytes | Compacted dictionary maps and zero-copy byte slices. |
 | **`babbel_toml::Node`** | **48 bytes** | $\le 48$ bytes | Compacted table maps, inlined integer/float representation, and boxed tables/arrays. |
+| **`babbel_core::BabbelError`** | **8 bytes** | 8 bytes | Boxed error payload (`Box<BabbelErrorInner>`, shrunk from 104 bytes — **-92%**) so `Result<T, BabbelError>` stays compact on hot paths. |
+| **`babbel_core::query::Segment`** | **48 bytes** | $\le 48$ bytes | Compacted JSONPath segment representation (shrunk from ~152 bytes — **-70%**). |
+
+### v0.4.0 Throughput & Binary Size Highlights
+- **Direct `&[u8] → Value` JSON Fast Path**: `JsonEngine` throughput improved from **23.4 → 50.2 MB/s** (>2×).
+- **Direct `&Value` KDL Emitter**: Improved from **34.4 → 126.6 MB/s** (3.7×).
+- **BSON Single-Buffer Backpatching**: Improved from **154.9 → 318.3 MB/s** (>2×), alongside batched `add_raw_bytes` in CBOR/MsgPack/Bencode.
+- **HCL Byte-Cursor Parser**: Replaced `Vec<(usize, char)>` with `&str` byte cursor (2,228-test official HCL suite: **52.8s → 1.93s**, 27× faster).
+- **YAML Zero-Copy & Zero-Clone Pipeline**: `SliceBuffer<'a>` input + zero-clone `TokenStream`/`Lexer` advancement + lazy pass skipping (402-case `yaml_test_suite` in **~0.30s**).
+- **Lean `release-small` CLI**: **~1.28 MB** single static binary covering all 18 formats and 24 subcommands (with `ratatui`/`crossterm` TUI strictly opt-in behind `--features tui`).
 
 ### Size Check Regression Suite
 To run the automated memory size verification:
@@ -84,6 +94,6 @@ Traditional implementations that track written length or check trailing bytes re
 All primitives in `babbel_core` compile cleanly in `no_std` environments:
 ```toml
 [dependencies]
-babbel_core = { version = "0.2.0", default-features = false, features = ["alloc"] }
+babbel_core = { version = "0.4.0", default-features = false, features = ["alloc"] }
 ```
 When `std` is disabled, `babbel_core` utilizes `alloc::string::String`, `alloc::vec::Vec`, and `core::*` primitives, making it suitable for WebAssembly, microcontrollers, and kernel modules.

@@ -1,6 +1,6 @@
 # Babbel CLI User Guide & Command Reference
 
-The **Babbel CLI** (`babbel`) is a universal, high-performance command-line developer utility and automation tool for multi-format serialization, document querying, structural AST diffing, RFC 6902 patching, schema validation, and formatting across **16 data formats**.
+The **Babbel CLI** (`babbel`) is a universal, high-performance command-line developer utility and automation tool for multi-format serialization, document querying, structural AST diffing, RFC 6902 patching, schema validation, analytics, codegen, and interactive exploration across **18 data formats**.
 
 ---
 
@@ -8,7 +8,14 @@ The **Babbel CLI** (`babbel`) is a universal, high-performance command-line deve
 
 ### Building & Installing from Source
 ```bash
+# Standard build (all 18 formats, 24 subcommands, zero-dep explorer REPL)
 cargo install --path crates/cli
+
+# Optional full-screen raw-key TUI (`ratatui` + `crossterm`)
+cargo install --path crates/cli --features tui
+
+# Minimal release-small binary (~1.28 MB)
+cargo build --profile release-small -p babbel-cli
 ```
 
 Verify your installation:
@@ -80,7 +87,7 @@ babbel explore config.yaml
 
 ### 3.1 `babbel convert` — Cross-Format Conversion
 
-Converts documents between any of the 16 supported formats with automatic format autodetection based on file extension.
+Converts documents between any of the 18 supported formats with automatic format autodetection based on file extension or magic-byte sniffing.
 
 ```bash
 babbel convert <INPUT> -t <TO_FORMAT> [OPTIONS]

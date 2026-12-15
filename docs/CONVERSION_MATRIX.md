@@ -1,6 +1,6 @@
 # Babbel Cross-Format Conversion Matrix
 
-Babbel provides an open-ended, $O(N)$ universal conversion pipeline between **16 data formats**: **JSON**, **YAML**, **XML**, **Bencode**, **TOML**, **CSV**, **TSV**, **INI**, **JSON Lines**, **MessagePack**, **CBOR**, **BSON**, **RON**, **KDL**, **Apache Parquet**, **HashiCorp HCL**, and **Apache Avro**.
+Babbel provides an open-ended, $O(N)$ universal conversion pipeline between **18 data formats**: **JSON**, **JSON5**, **JSONC**, **JSON Lines**, **YAML**, **XML**, **Bencode**, **TOML**, **CSV**, **TSV**, **INI**, **MessagePack**, **CBOR**, **BSON**, **RON**, **KDL**, **Apache Parquet**, **HashiCorp HCL**, and **Apache Avro**.
 
 ---
 
@@ -12,8 +12,8 @@ Babbel solves this by utilizing the **Open-Closed Principle (OCP)** and **Depend
 
 ```mermaid
 graph LR
-    subgraph "Inputs (16 Formats)"
-        T_IN["Text & Config:<br>JSON, YAML, XML, TOML,<br>KDL, RON, HCL, CSV,<br>TSV, INI, JSON Lines"]
+    subgraph "Inputs (18 Formats)"
+        T_IN["Text & Config:<br>JSON, JSON5, JSONC, JSONL,<br>YAML, XML, TOML, KDL, RON,<br>HCL, CSV, TSV, INI"]
         B_IN["Binary & Analytical:<br>CBOR, MessagePack, BSON,<br>Apache Parquet, Apache Avro,<br>BitTorrent Bencode"]
     end
 
@@ -21,8 +21,8 @@ graph LR
         AST["babbel_core::Value (Lingua Franca)"]
     end
 
-    subgraph "Outputs (16 Formats)"
-        T_OUT["Text & Config:<br>JSON, YAML, XML, TOML,<br>KDL, RON, HCL, CSV,<br>TSV, INI, JSON Lines"]
+    subgraph "Outputs (18 Formats)"
+        T_OUT["Text & Config:<br>JSON, JSON5, JSONC, JSONL,<br>YAML, XML, TOML, KDL, RON,<br>HCL, CSV, TSV, INI"]
         B_OUT["Binary & Analytical:<br>CBOR, MessagePack, BSON,<br>Apache Parquet, Apache Avro,<br>BitTorrent Bencode"]
     end
 

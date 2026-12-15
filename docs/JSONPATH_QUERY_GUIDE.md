@@ -108,4 +108,9 @@ babbel query Cargo.toml -q '$.dependencies.*.version' --first
 
 # Filter Avro records
 babbel query users.avro -q '$[?(@.favorite_number > 10)].name'
+
+# Raw output (-r), exit status (-e), and O(1) RAM JSONL streaming (--stream)
+babbel query logs.jsonl --stream -q '$.message' --first -r -e
 ```
+
+For `jq`-style post-query transformations (`--transform '.items | sort_by(.price) | map(.title)'`), see the [Transform Pipelines, Templates & Config Guide](TRANSFORM_AND_TEMPLATE_GUIDE.md).

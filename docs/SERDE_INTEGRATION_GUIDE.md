@@ -2,7 +2,7 @@
 
 Babbel provides idiomatic, high-throughput integration with the **[Serde](https://serde.rs)** ecosystem through the optional `serde` feature in `babbel` and `babbel_core`.
 
-This allows any custom Rust data structure implementing `serde::Serialize` and `serde::Deserialize` to be seamlessly serialized to, or deserialized from, **any of Babbel's 16 supported formats** (including formats that traditionally lack Serde drivers, such as KDL v2, BitTorrent Bencode, or Apache Parquet).
+This allows any custom Rust data structure implementing `serde::Serialize` and `serde::Deserialize` to be seamlessly serialized to, or deserialized from, **any of Babbel's 18 supported formats** (including formats that traditionally lack Serde drivers, such as KDL v2, BitTorrent Bencode, or Apache Parquet).
 
 ---
 
@@ -12,7 +12,7 @@ Add `babbel` to your `Cargo.toml` with the `serde` feature enabled:
 
 ```toml
 [dependencies]
-babbel = { version = "0.3.0", features = ["serde"] }
+babbel = { version = "0.4.0", features = ["serde"] }
 serde = { version = "1.0", features = ["derive"] }
 ```
 

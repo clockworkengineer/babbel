@@ -1,6 +1,6 @@
 # babbel_json
 
-**Version 0.3.0** — A lightweight, modular JSON toolkit for Rust with pluggable I/O sources/destinations, a simple in-memory Node tree, multiple serializers (JSON, YAML, XML, Bencode, TOML), and `no_std` support. Designed for small binaries, predictable behavior, and easy embedding.
+**Version 0.3.0** â€” A lightweight, modular JSON toolkit for Rust with pluggable I/O sources/destinations, a simple in-memory Node tree, multiple serializers (JSON, YAML, XML, Bencode, TOML), and `no_std` support. Designed for small binaries, predictable behavior, and easy embedding.
 
 - Core `Node` type representing JSON structures
 - Parser to build Node trees from streams, strings, or byte slices
@@ -24,8 +24,8 @@ Minimum supported Rust version: 1.88.0
 
 - `Node` and `Numeric` types for representing all JSON values
 - Parse with `parse`, `from_str`, `from_bytes`, or `parse_with_config`
-- `lines::JsonLinesReader` — stream record-by-record without buffering entire files
-- `validate_json` — check syntax without building a Node tree
+- `lines::JsonLinesReader` â€” stream record-by-record without buffering entire files
+- `validate_json` â€” check syntax without building a Node tree
 - Streaming-friendly `ISource`/`IDestination` traits
 - `FileSource`/`FileDestination` and `BufferSource`/`BufferDestination`
 - Pretty printer (`print`) and optimized serializer (`stringify_optimized`)
@@ -58,7 +58,7 @@ Disable default features and enable `alloc` for embedded / bare-metal targets:
 
 ```toml
 [dependencies]
-babbel_json = { version = "0.2.0", default-features = false, features = ["alloc"] }
+babbel_json = { version = "0.4.0", default-features = false, features = ["alloc"] }
 # Or within the workspace:
 # babbel_json = { path = "crates/json", default-features = false, features = ["alloc"] }
 ```
@@ -69,7 +69,7 @@ Add to your `Cargo.toml`:
 
 ```toml
 [dependencies]
-babbel_json = "0.2.0"
+babbel_json = "0.4.0"
 ```
 
 Or as a workspace path dependency:
@@ -325,8 +325,8 @@ fn main() -> Result<(), String> {
 
 ### I/O
 
-- `FileSource` / `FileDestination` — file-backed I/O (requires `file-io` feature)
-- `BufferSource` / `BufferDestination` — in-memory I/O
+- `FileSource` / `FileDestination` â€” file-backed I/O (requires `file-io` feature)
+- `BufferSource` / `BufferDestination` â€” in-memory I/O
 
 ### Node model
 
@@ -339,22 +339,22 @@ fn main() -> Result<(), String> {
 - `parse_with_config(&mut Source, &ParserConfig) -> Result<Node, String>`
 - `from_str(&str) -> Result<Node, String>`
 - `from_bytes(&[u8]) -> Result<Node, String>`
-- `validate_json(&mut Source, &ParserConfig) -> Result<(), String>` — zero-allocation syntax check
+- `validate_json(&mut Source, &ParserConfig) -> Result<(), String>` â€” zero-allocation syntax check
 
 ### Stringifying
 
 - `stringify(&Node, &mut Destination)`
-- `stringify_pretty(...)` — alias for `print`
-- `print(&Node, &mut Destination, indent, current_indent)` — human-readable output
-- `stringify_optimized(&Node, &mut Destination) -> Result<(), String>` — lazy escaping, fast paths
-- `strip_whitespace(src, dst)` — compact whitespace removal
+- `stringify_pretty(...)` â€” alias for `print`
+- `print(&Node, &mut Destination, indent, current_indent)` â€” human-readable output
+- `stringify_optimized(&Node, &mut Destination) -> Result<(), String>` â€” lazy escaping, fast paths
+- `strip_whitespace(src, dst)` â€” compact whitespace removal
 
 ### Alternative format encoders (feature-gated)
 
-- `to_yaml(&Node, &mut Destination)` — requires `format-yaml`
-- `to_xml(&Node, &mut Destination)` — requires `format-xml`
-- `to_bencode(&Node, &mut Destination)` — requires `format-bencode`
-- `to_toml(&Node, &mut Destination)` — requires `format-toml`
+- `to_yaml(&Node, &mut Destination)` â€” requires `format-yaml`
+- `to_xml(&Node, &mut Destination)` â€” requires `format-xml`
+- `to_bencode(&Node, &mut Destination)` â€” requires `format-bencode`
+- `to_toml(&Node, &mut Destination)` â€” requires `format-toml`
 
 ### JSON Pointer (requires `json-pointer`)
 
@@ -384,9 +384,9 @@ fn main() -> Result<(), String> {
 
 ### Parser configuration and profiling
 
-- `ParserConfig::new()` — conservative limits suitable for embedded systems
-- `ParserConfig::unlimited()` — no limits
-- `ParseStats` — peak depth, node count, string bytes, estimated memory, parse time
+- `ParserConfig::new()` â€” conservative limits suitable for embedded systems
+- `ParserConfig::unlimited()` â€” no limits
+- `ParseStats` â€” peak depth, node count, string bytes, estimated memory, parse time
 
 ### Unicode-aware file helpers (requires `file-io`)
 
@@ -402,10 +402,10 @@ fn main() -> Result<(), String> {
 
 Several `alloc`-gated modules provide lower-overhead alternatives for hot paths:
 
-- `parser::arena` — arena allocator to reduce per-node heap allocations
-- `parser::fast` — SIMD-friendly fast parsing utilities
-- `parser::sso` — Small String Optimization for short keys and values
-- `stringify::optimized::stringify_optimized` — lazy escaping and batch writes
+- `parser::arena` â€” arena allocator to reduce per-node heap allocations
+- `parser::fast` â€” SIMD-friendly fast parsing utilities
+- `parser::sso` â€” Small String Optimization for short keys and values
+- `stringify::optimized::stringify_optimized` â€” lazy escaping and batch writes
 
 ## Design goals
 

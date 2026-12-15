@@ -42,8 +42,11 @@ Targeted guides for performance engineering, embedded targets, querying, patchin
 
 | Document | Description |
 | :--- | :--- |
-| **[CLI User Guide](CLI_GUIDE.md)** | User manual for `babbel` command-line utility (`convert`, `query`, `diff`, `patch`, `validate`, `fmt`, `inspect`). |
-| **[Cross-Format Conversion Matrix](CONVERSION_MATRIX.md)** | Universal $O(N)$ conversion matrix between all 16 formats, engine pipelines, and dynamic registry lookups. |
+| **[CLI User Guide](CLI_GUIDE.md)** | User manual for `babbel` command-line toolkit (24 subcommands across 18 formats, scripting flags, SARIF, `.babbel.toml`). |
+| **[Interactive Explorer & TUI Guide](INTERACTIVE_EXPLORER_TUI_GUIDE.md)** | Zero-dependency REPL and opt-in full-screen `ratatui` TUI (`babbel explore`, `--features tui`). |
+| **[Transform Pipelines, Templates & Config](TRANSFORM_AND_TEMPLATE_GUIDE.md)** | `jq`-style transform operators, Mustache/Handlebars `babbel template`, and `.babbel.toml` workspace schemas. |
+| **[WebAssembly & Browser Playground](WASM_AND_PLAYGROUND_GUIDE.md)** | Building `babbel-wasm` for web/bundlers/Node.js and running the zero-backend browser playground. |
+| **[Cross-Format Conversion Matrix](CONVERSION_MATRIX.md)** | Universal $O(N)$ conversion matrix between all 18 formats, engine pipelines, and dynamic registry lookups. |
 | **[JSONPath Query Guide](JSONPATH_QUERY_GUIDE.md)** | RFC 9535 document querying across all formats via universal `Value` AST (`$.store.book[*].author`). |
 | **[JSON Patch & Diff Guide](JSON_PATCH_AND_DIFF_GUIDE.md)** | RFC 6902 atomic document patching, RFC 7396 merge patching, and structural AST diffing. |
 | **[Serde Integration Guide](SERDE_INTEGRATION_GUIDE.md)** | Idiomatic Serde serialization and deserialization across universal `Value` and format engines. |
@@ -68,7 +71,7 @@ Contribution workflows, release history, and security policies.
 
 ## 📦 Workspace Crates
 
-Babbel is partitioned into seventeen decoupled, focused crates:
+Babbel is partitioned into eighteen decoupled, focused crates:
 
 | Crate | Package Docs | Path | Role |
 | :--- | :--- | :--- | :--- |
@@ -87,7 +90,8 @@ Babbel is partitioned into seventeen decoupled, focused crates:
 | **`babbel_parquet`** | [README](../crates/parquet/README.md) | `crates/parquet` | Fast, pure-Rust Apache Parquet columnar reader, writer, and `ParquetEngine`. |
 | **`babbel_hcl`** | [README](../crates/hcl/README.md) | `crates/hcl` | HashiCorp Configuration Language (HCL v2) and Terraform parser, serializer, and `HclEngine`. |
 | **`babbel_avro`** | [README](../crates/avro/README.md) | `crates/avro` | Fast, pure-Rust Apache Avro binary and Object Container File (OCF) parser, serializer, and `AvroEngine`. |
-| **`babbel-cli`** | [README](../crates/cli/README.md) | `crates/cli` | Universal command-line interface tool providing document conversions, JSONPath querying, diffing, patching, and formatting. |
+| **`babbel-cli`** | [README](../crates/cli/README.md) | `crates/cli` | Universal CLI toolkit (24 subcommands across 18 formats, optional `--features tui` explorer). |
+| **`babbel-wasm`** | [README](../crates/wasm/README.md) | `crates/wasm` | WebAssembly (`wasm-bindgen`) bindings and single-file interactive browser playground. |
 
 ---
 

@@ -26,7 +26,7 @@ Fast, binary-safe BSON (Binary JSON) parser, serializer, and `FormatEngine` in p
 
 ```toml
 [dependencies]
-babbel_bson = "0.3.0"
+babbel_bson = "0.4.0"
 ```
 
 ### Parsing and Serializing
